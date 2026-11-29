@@ -43,9 +43,14 @@
 #include "simple-udp.h"
 #include "servreg-hack.h"
 #include "protocol.h"
+#include "sensors_emulated.h"
+#include "dev/leds.h"
+#include "dev/serial-line.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <errno.h>
 
 #define UDP_PORT 1234
 #define SERVICE_ID 190
@@ -58,12 +63,23 @@ static int16_t temp_threshold = 25;
 static uint8_t alarms_enabled = 1;
 static uint32_t last_cfg_seq = 0;
 
-/*---------------------------------------------------------------------------*/
+static uint32_t tx_seq = 0;
+
+static process_event_t alarm_event;
+
+#define ALARM_QUEUE_SIZE 8
+static struct wsn_msg pending_alarms[ALARM_QUEUE_SIZE];
+static uint8_t alarm_head, alarm_count;
+
+static uint8_t previous_high, previous_presence;
+
 PROCESS(room_net_process, "Room network process");
 PROCESS(room_led_process, "Room activity LED process");
 PROCESS(room_sensor_process, "Room sensor and actuator process");
+
 AUTOSTART_PROCESSES(&room_net_process, &room_led_process, &room_sensor_process);
-/*---------------------------------------------------------------------------*/
+
+/* Receive UDP packets and apply newer configuration messages. */
 static void receiver(struct simple_udp_connection *c,
          const uip_ipaddr_t *sender_addr,
          uint16_t sender_port,
@@ -81,9 +97,11 @@ static void receiver(struct simple_udp_connection *c,
   }
 
   if(msg.type == MSG_CFG) {
+
     if(msg.seq <= last_cfg_seq && last_cfg_seq != 0) {
       return;
     }
+
     last_cfg_seq = msg.seq;
     temp_threshold = msg.threshold;
     alarms_enabled = msg.alarms_enabled;
@@ -92,7 +110,8 @@ static void receiver(struct simple_udp_connection *c,
            (unsigned int)alarms_enabled);
   }
 }
-/*---------------------------------------------------------------------------*/
+
+/* Configure and print the global IPv6 address. */
 static void set_global_address(void)
 {
   uip_ipaddr_t ipaddr;
@@ -113,14 +132,104 @@ static void set_global_address(void)
     }
   }
 }
-/*---------------------------------------------------------------------------*/
+
+/* Encode and send a PING or ALARM message with a shared sequence number. */
+static int send_message(struct wsn_msg *msg, const uip_ipaddr_t *addr)
+{
+  uint8_t buf[PROTOCOL_MAX_BUF];
+  int len;
+
+  msg->room_id = node_id;
+  msg->seq = tx_seq + 1;
+
+  len = protocol_encode(msg, buf, sizeof(buf));
+  if(len <= 0) {
+    printf("Could not encode message\n");
+    return 0;
+  }
+
+  tx_seq = msg->seq;
+  printf("Sending %s (seq %lu) to ",
+         msg->type == MSG_ALARM ? "ALARM" : "PING",
+         (unsigned long)msg->seq);
+  uip_debug_ipaddr_print(addr);
+  printf("\n");
+
+  simple_udp_sendto(&unicast_connection, buf, len, addr);
+  return 1;
+}
+
+/* Notify the network process that alarms are pending. */
+static void notify_network(void)
+{
+
+  if(process_post(&room_net_process, alarm_event, NULL) != PROCESS_ERR_OK) {
+
+    process_poll(&room_net_process);
+  }
+}
+
+/* Store a new alarm in the circular queue. */
+static void queue_alarm(int16_t temperature, uint8_t high, uint8_t presence)
+{
+  uint8_t index;
+  struct wsn_msg *msg;
+
+  if(alarm_count == ALARM_QUEUE_SIZE) {
+    printf("Alarm queue full: dropping new alarm\n");
+    return;
+  }
+
+  index = (alarm_head + alarm_count) % ALARM_QUEUE_SIZE;
+
+  msg = &pending_alarms[index];
+  memset(msg, 0, sizeof(*msg));
+  msg->type = MSG_ALARM;
+  msg->temp = temperature;
+  msg->high_temp = high;
+  msg->presence = presence;
+  alarm_count++;
+}
+
+/* Send the oldest pending alarm when the sink is known. */
+static void send_pending_alarms(void)
+{
+  uip_ipaddr_t *addr;
+
+  if(!alarms_enabled) {
+    alarm_head = alarm_count = 0;
+    return;
+  }
+
+  if(!alarm_count) {
+    return;
+  }
+
+  addr = servreg_hack_lookup(SERVICE_ID);
+  if(addr == NULL) {
+    return;
+  }
+
+  if(send_message(&pending_alarms[alarm_head], addr)) {
+
+    alarm_head = (alarm_head + 1) % ALARM_QUEUE_SIZE;
+    alarm_count--;
+  }
+}
+
+/* Handle UDP communication, periodic PINGs and pending alarms. */
 PROCESS_THREAD(room_net_process, ev, data)
 {
+
   static struct etimer periodic_timer;
   static struct etimer send_timer;
+  static uint8_t ping_pending;
+
   uip_ipaddr_t *addr;
 
   PROCESS_BEGIN();
+
+  alarm_event = process_alloc_event();
 
   servreg_hack_init();
 
@@ -130,63 +239,202 @@ PROCESS_THREAD(room_net_process, ev, data)
                       NULL, UDP_PORT, receiver);
 
   etimer_set(&periodic_timer, SEND_INTERVAL);
+
   while(1) {
 
-    PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&periodic_timer));
-    etimer_reset(&periodic_timer);
-    etimer_set(&send_timer, SEND_TIME);
+    PROCESS_WAIT_EVENT();
 
-    PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&send_timer));
-    addr = servreg_hack_lookup(SERVICE_ID);
-    if(addr != NULL) {
-      static uint32_t seq_number = 0;
+    if(ev == PROCESS_EVENT_TIMER && data == &periodic_timer) {
+      etimer_reset(&periodic_timer);
+      etimer_set(&send_timer, SEND_TIME);
+      ping_pending = 1;
+    }
+
+    if(ev == PROCESS_EVENT_TIMER && data == &send_timer && ping_pending) {
       struct wsn_msg msg;
-      uint8_t buf[PROTOCOL_MAX_BUF];
-      int len;
-
-      seq_number++;
-      memset(&msg, 0, sizeof(msg));
-      msg.type = MSG_PING;
-      msg.room_id = node_id;
-      msg.seq = seq_number;
-
-      len = protocol_encode(&msg, buf, sizeof(buf));
-      if(len > 0) {
-        printf("Sending PING (seq %lu) to ", (unsigned long)seq_number);
-        uip_debug_ipaddr_print(addr);
-        printf("\n");
-        simple_udp_sendto(&unicast_connection, buf, len, addr);
+      ping_pending = 0;
+      addr = servreg_hack_lookup(SERVICE_ID);
+      if(addr != NULL) {
+        memset(&msg, 0, sizeof(msg));
+        msg.type = MSG_PING;
+        send_message(&msg, addr);
+      } else {
+        printf("Service %d not found\n", SERVICE_ID);
       }
-    } else {
-      printf("Service %d not found\n", SERVICE_ID);
+    }
+
+    if(ev == alarm_event || ev == PROCESS_EVENT_POLL) {
+      send_pending_alarms();
     }
   }
-
   PROCESS_END();
 }
-/*---------------------------------------------------------------------------*/
+
+/* Toggle the green activity LED every second. */
 PROCESS_THREAD(room_led_process, ev, data)
 {
+
+  static struct etimer led_timer;
+
   PROCESS_BEGIN();
 
-  /* TODO: 1-second etimer toggling LEDS_GREEN (activity indicator) */
+  etimer_set(&led_timer, CLOCK_SECOND);
   while(1) {
-    PROCESS_WAIT_EVENT();
+
+    PROCESS_WAIT_EVENT_UNTIL(ev == PROCESS_EVENT_TIMER && data == &led_timer);
+
+    leds_toggle(LEDS_GREEN);
+    etimer_reset(&led_timer);
   }
 
   PROCESS_END();
 }
-/*---------------------------------------------------------------------------*/
+
+/* Return the name of the current temperature mode. */
+static const char *mode_name(void)
+{
+  switch(sensors_get_mode()) {
+  case TEMP_MANUAL: return "manual";
+  case TEMP_SINE: return "sine";
+  default: return "constant";
+  }
+}
+
+/* Display the current sensor readings and configuration. */
+static void print_status(void)
+{
+  int16_t temp = sensors_get_temperature(clock_seconds());
+  printf("Room %u: temp=%d C, mode=%s, threshold=%d C, presence=%u, alarms=%s\n",
+         (unsigned int)node_id, (int)temp, mode_name(), (int)temp_threshold,
+         (unsigned int)sensors_get_presence(), alarms_enabled ? "ON" : "OFF");
+}
+
+/* Display the available serial commands. */
+static void print_help(void)
+{
+  printf("Room commands:\n");
+  printf("  <value> or temp <value>    Manual temperature (-100..100 C)\n");
+  printf("  constant <value>          Constant temperature (-100..100 C)\n");
+  printf("  sin <mean> <amp> <period>  Mean (-100..100 C), amp (0..100 C), period (4..3600 s)\n");
+  printf("  presence <0|1>            Simulate people presence\n");
+  printf("  status                    Show sensor/config state\n");
+  printf("  help                      Show commands\n");
+}
+
+/* Convert a string to an integer and validate its range. */
+static int parse_int(const char *str, long min, long max, long *value)
+{
+  char *end;
+  long result;
+
+  errno = 0;
+  result = strtol(str, &end, 10);
+
+  if(end == str || *end != '\0' || errno == ERANGE || result < min || result > max) {
+    return 0;
+  }
+  *value = result;
+  return 1;
+}
+
+/* Interpret serial commands and update the emulated sensors. */
+static void handle_room_command(const char *line)
+{
+  char verb[24], arg1[24], arg2[24], arg3[24], extra[2];
+  long a, b, c;
+
+  int n = sscanf(line, "%23s %23s %23s %23s %1s", verb, arg1, arg2, arg3, extra);
+
+  if(n <= 0) {
+    return;
+  }
+
+  if(n == 1 && parse_int(verb, -100, 100, &a)) {
+    sensors_set_manual((int16_t)a);
+
+  } else if(n == 2 && strcmp(verb, "temp") == 0 && parse_int(arg1, -100, 100, &a)) {
+    sensors_set_manual((int16_t)a);
+
+  } else if(n == 2 && strcmp(verb, "constant") == 0 && parse_int(arg1, -100, 100, &a)) {
+    sensors_set_constant((int16_t)a);
+
+  } else if(n == 4 && strcmp(verb, "sin") == 0 &&
+            parse_int(arg1, -100, 100, &a) && parse_int(arg2, 0, 100, &b) &&
+            parse_int(arg3, 4, 3600, &c)) {
+    sensors_set_sine((int16_t)a, (uint16_t)b, (uint16_t)c, clock_seconds());
+
+  } else if(n == 2 && strcmp(verb, "presence") == 0 && parse_int(arg1, 0, 1, &a)) {
+    sensors_set_presence((uint8_t)a);
+
+  } else if(n == 1 && strcmp(verb, "help") == 0) {
+    print_help();
+    return;
+
+  } else if(n != 1 || strcmp(verb, "status") != 0) {
+    printf("Invalid command. Type 'help'.\n");
+    return;
+  }
+
+  print_status();
+}
+
+/* Read sensors, update LEDs and detect new alarm conditions. */
+static void sample_sensors(void)
+{
+
+  int16_t temperature = sensors_get_temperature(clock_seconds());
+  uint8_t presence = sensors_get_presence();
+
+  uint8_t high = temperature > temp_threshold;
+  uint8_t report_high = high && alarms_enabled;
+  uint8_t report_presence = presence && alarms_enabled;
+
+  if(high) { leds_on(LEDS_RED); } else { leds_off(LEDS_RED); }
+  if(presence) { leds_on(LEDS_YELLOW); } else { leds_off(LEDS_YELLOW); }
+
+  if(!alarms_enabled) {
+    alarm_head = alarm_count = 0;
+  } else if((report_high && !previous_high) ||
+            (report_presence && !previous_presence)) {
+    queue_alarm(temperature, high, presence);
+  }
+
+  previous_high = report_high;
+  previous_presence = report_presence;
+
+  if(alarm_count) {
+    notify_network();
+  }
+}
+
+/* Handle serial commands and periodic sensor sampling. */
 PROCESS_THREAD(room_sensor_process, ev, data)
 {
-  PROCESS_BEGIN();
 
-  /* TODO: periodic temperature/presence sensing, Red/Yellow LEDs,
-   * and process_post(&room_net_process, ...) to send MSG_ALARM when enabled */
+  static struct etimer sensor_timer;
+
+  PROCESS_BEGIN();
+  printf("Room console ready. Type 'help' for commands.\n");
+  etimer_set(&sensor_timer, CLOCK_SECOND);
+
+  sample_sensors();
   while(1) {
     PROCESS_WAIT_EVENT();
-  }
 
+    if(ev == serial_line_event_message && data != NULL) {
+      handle_room_command((const char *)data);
+      sample_sensors();
+
+    } else if(ev == PROCESS_EVENT_TIMER && data == &sensor_timer) {
+      sample_sensors();
+
+      if(sensors_get_mode() == TEMP_SINE) {
+        print_status();
+      }
+      etimer_reset(&sensor_timer);
+    } else if(ev == PROCESS_EVENT_POLL) {
+      sample_sensors();
+    }
+  }
   PROCESS_END();
 }
-/*---------------------------------------------------------------------------*/
