@@ -106,6 +106,14 @@ static void receiver(struct simple_udp_connection *c,
 
   if(msg.type == MSG_CFG) {
 
+    /* Verify that the configuration message comes from the sink. */
+    const uip_ipaddr_t *sink_addr = servreg_hack_lookup(SERVICE_ID);
+    if(sink_addr == NULL ||
+      !uip_ipaddr_cmp(sender_addr, sink_addr)) {
+      printf("CFG rejected: unknown or unauthorized sender\n");
+      return;
+    }
+
     /* Configuration numbers must increase; zero resets sequencing semantics. */
     if(msg.seq <= last_cfg_seq && last_cfg_seq != 0) {
       return;

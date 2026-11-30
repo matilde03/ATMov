@@ -88,6 +88,6 @@ The WSN uses a **star/tree (RPL) topology** with one central sink node and multi
 - [ X ] **Presence & light control:** Read/emulate people presence and turn the **Yellow LED** ON when people are detected (OFF otherwise).
 - [ X ] **Alarm reporting:** When alarm notifications are enabled and high temperature or presence is triggered, send an alarm packet to the sink via `simple_udp_sendto`.
 - [ X ] **Config listener:** Parse incoming threshold and enable/disable commands from the sink inside `receiver()`.
-- [ ] *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (using the address from `servreg_hack_lookup`) before applying config updates.
+- [ X ] *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (using the address from `servreg_hack_lookup`) before applying config updates.
 
 
