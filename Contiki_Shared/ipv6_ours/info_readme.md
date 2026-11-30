@@ -72,22 +72,26 @@ The WSN uses a **star/tree (RPL) topology** with one central sink node and multi
 ## TODO List
 
 ### Receiver — `sink-node` (`unicast-receiver_our.c`)
-- [ X ] **Define message format / protocol:** Agree on a shared struct or text format for alarms (room ID, alarm type, values) and config commands (threshold, enable/disable).
-- [ X ] **Notification buffer (last 5):** Store the last 5 received alarm notifications in a circular/FIFO buffer inside `receiver()`.
-- [ X ] **Room node registry:** Save each reporting room's `sender_addr` so the sink can send configuration updates back.
-- [ X ] **Serial console (`serial_line_event_message`):** Add interactive commands on the sink's serial port to:
-  - [ X ] Print/consult the last 5 notifications.
-  - [ X ] Modify the temperature threshold and push it to registered room nodes (`simple_udp_sendto`).
-  - [ X ] Enable/disable alarm notifications and push the state to registered room nodes.
-- [ ] *(Optional — basic security)* Filter incoming alarms in `receiver()` against an allowlist of predefined room IPv6 addresses (`uip_ipaddr_cmp`) or node IDs.
-- [ X ] *(Optional — late-joiner sync)* Auto-sync current config (`MSG_CFG`) when a new room sends its first `PING`.
+
+| Implemented | Tested | Feature |
+| :---: | :---: | :--- |
+| [ X ] | [ ] | **Define message format / protocol:** Shared struct and encode/decode (`protocol.h` / `protocol.c`) for `PING`, `ALARM`, and `CFG`. |
+| [ X ] | [ ] | **Notification buffer (last 5):** Store the last 5 received alarm notifications in a circular/FIFO buffer inside `receiver()`. |
+| [ X ] | [ ] | **Room node registry:** Save each reporting room's `sender_addr` so the sink can send configuration updates back. |
+| [ X ] | [ ] | **Serial console (`alarms`):** Print/consult the last 5 notifications (clears Yellow LED). |
+| [ X ] | [ ] | **Serial console (`thresh`):** Modify temperature threshold (`<room\|*>`) and push `MSG_CFG` via `simple_udp_sendto`. |
+| [ X ] | [ ] | **Serial console (`alarm`):** Enable/disable alarm notifications (`<room\|*>`) and push `MSG_CFG` via `simple_udp_sendto`. |
+| [ X ] | [ ] | **Serial console (`rooms` / `status` / `clear` / `help`):** List rooms, inspect status, and reset packet-loss counters (clears Red LED). |
+| [ X ] | [ ] | *(Optional — late-joiner sync)* Auto-sync current config (`MSG_CFG`) when a new room sends its first packet. |
+| [ ] | [ ] | *(Optional — basic security)* Filter incoming alarms in `receiver()` against an allowlist of predefined room IPv6 addresses (`uip_ipaddr_cmp`) or node IDs. |
 
 ### Sender — `room-node` (`unicast-sender_our.c`)
-- [ X ] **Activity indicator:** Add a 1-second `etimer` to toggle the **Green LED** continuously.
-- [ X ] **Temperature monitoring:** Read/emulate room temperature and turn the **Red LED** ON when above the threshold (OFF otherwise).
-- [ X ] **Presence & light control:** Read/emulate people presence and turn the **Yellow LED** ON when people are detected (OFF otherwise).
-- [ X ] **Alarm reporting:** When alarm notifications are enabled and high temperature or presence is triggered, send an alarm packet to the sink via `simple_udp_sendto`.
-- [ X ] **Config listener:** Parse incoming threshold and enable/disable commands from the sink inside `receiver()`.
-- [ X ] *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (using the address from `servreg_hack_lookup`) before applying config updates.
 
-
+| Implemented | Tested | Feature |
+| :---: | :---: | :--- |
+| [ X ] | [ ] | **Activity indicator:** 1-second `etimer` toggling the **Green LED** continuously. |
+| [ X ] | [ ] | **Temperature monitoring:** Read/emulate room temperature and turn the **Red LED** ON when above threshold (OFF otherwise). |
+| [ X ] | [ ] | **Presence & light control:** Read/emulate people presence and turn the **Yellow LED** ON when people are detected (OFF otherwise). |
+| [ X ] | [ ] | **Alarm reporting:** Send `MSG_ALARM` to the sink via `simple_udp_sendto` when alarms are enabled and triggered. |
+| [ X ] | [ ] | **Config listener:** Parse incoming threshold and enable/disable (`MSG_CFG`) commands from the sink inside `receiver()`. |
+| [ ] | [ ] | *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (from `servreg_hack_lookup`) before applying config updates. |
