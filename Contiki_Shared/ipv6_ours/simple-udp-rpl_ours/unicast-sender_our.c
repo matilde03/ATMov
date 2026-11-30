@@ -302,12 +302,17 @@ static const char *mode_name(void)
 }
 
 /* Display the current sensor readings and configuration. */
-static void print_status(void)
+static void print_status(uint8_t is_debug)
 {
   int16_t temp = sensors_get_temperature(clock_seconds());
+
+  if(is_debug) {
+    printf("DEBUG: ");
+  }
   printf("Room %u: temp=%d C, mode=%s, threshold=%d C, presence=%u, alarms=%s\n",
-         (unsigned int)node_id, (int)temp, mode_name(), (int)temp_threshold,
-         (unsigned int)sensors_get_presence(), alarms_enabled ? "ON" : "OFF");
+         (unsigned int)node_id, (int)temp, mode_name(),
+         (int)temp_threshold, (unsigned int)sensors_get_presence(),
+         alarms_enabled ? "ON" : "OFF");
 }
 
 /* Display the available serial commands. */
@@ -376,7 +381,7 @@ static void handle_room_command(const char *line)
     return;
   }
 
-  print_status();
+  print_status(0); /* 0 = normal output (not DEBUG) */
 }
 
 /* Read sensors, update LEDs and detect new alarm conditions. */
@@ -430,7 +435,7 @@ PROCESS_THREAD(room_sensor_process, ev, data)
       sample_sensors();
 
       if(sensors_get_mode() == TEMP_SINE) {
-        print_status();
+        print_status(1); /* 1 = DEBUG message (hidden by Cooja "Hide DEBUG:") */
       }
       etimer_reset(&sensor_timer);
     } else if(ev == PROCESS_EVENT_POLL) {
