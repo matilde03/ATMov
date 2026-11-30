@@ -173,7 +173,7 @@ static int send_cfg_to_room(struct room_entry *room)
   }
 
   simple_udp_sendto(&unicast_connection, buf, len, &room->addr);
-  printf("DEBUG: Sent CFG (seq %lu) to room %u: thresh=%d C, alarms=%s\n",
+  printf("Sending CFG (seq %lu) to room %u: thresh=%d C, alarms=%s\n",
          (unsigned long)msg.seq, (unsigned int)room->room_id,
          (int)room->threshold, room->alarms_enabled ? "ON" : "OFF");
   return 0;
