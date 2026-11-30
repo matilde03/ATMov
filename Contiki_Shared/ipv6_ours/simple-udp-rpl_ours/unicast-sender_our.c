@@ -108,6 +108,7 @@ static void receiver(struct simple_udp_connection *c,
     printf("CFG received (seq %lu): threshold=%d, alarms_enabled=%u\n",
            (unsigned long)msg.seq, (int)temp_threshold,
            (unsigned int)alarms_enabled);
+    process_poll(&room_sensor_process);
   }
 }
 
