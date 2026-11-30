@@ -81,6 +81,8 @@ static struct simple_udp_connection unicast_connection;
 static struct room_entry rooms[MAX_ROOMS];
 static uint32_t total_lost_packets = 0;
 static uint32_t cfg_seq = 0;
+static int16_t default_threshold = DEFAULT_THRESHOLD;
+static uint8_t default_alarms_enabled = DEFAULT_ALARMS_ENABLED;
 
 static struct alarm_entry alarm_buf[ALARM_BUF_SIZE];
 static uint8_t alarm_head = 0;
@@ -92,10 +94,15 @@ PROCESS(sink_led_process, "Sink activity LED process");
 PROCESS(sink_console_process, "Sink serial console process");
 AUTOSTART_PROCESSES(&sink_net_process, &sink_led_process, &sink_console_process);
 /*---------------------------------------------------------------------------*/
-static struct room_entry *find_or_add_room(uint16_t room_id, const uip_ipaddr_t *addr)
+static struct room_entry *find_or_add_room(uint16_t room_id, const uip_ipaddr_t *addr,
+                                           uint8_t *is_new)
 {
   int i;
   int free_idx = -1;
+
+  if(is_new != NULL) {
+    *is_new = 0;
+  }
 
   for(i = 0; i < MAX_ROOMS; i++) {
     if(rooms[i].used && rooms[i].room_id == room_id) {
@@ -111,9 +118,12 @@ static struct room_entry *find_or_add_room(uint16_t room_id, const uip_ipaddr_t 
     memset(&rooms[free_idx], 0, sizeof(rooms[free_idx]));
     rooms[free_idx].used = 1;
     rooms[free_idx].room_id = room_id;
-    rooms[free_idx].threshold = DEFAULT_THRESHOLD;
-    rooms[free_idx].alarms_enabled = DEFAULT_ALARMS_ENABLED;
+    rooms[free_idx].threshold = default_threshold;
+    rooms[free_idx].alarms_enabled = default_alarms_enabled;
     uip_ipaddr_copy(&rooms[free_idx].addr, addr);
+    if(is_new != NULL) {
+      *is_new = 1;
+    }
     return &rooms[free_idx];
   }
 
@@ -226,6 +236,7 @@ static void receiver(struct simple_udp_connection *c,
 {
   struct wsn_msg msg;
   struct room_entry *room;
+  uint8_t is_new = 0;
 
   if(protocol_decode(data, datalen, &msg) < 0) {
     printf("Invalid packet from ");
@@ -235,14 +246,17 @@ static void receiver(struct simple_udp_connection *c,
   }
 
   if(msg.type == MSG_PING) {
-    room = find_or_add_room(msg.room_id, sender_addr);
+    room = find_or_add_room(msg.room_id, sender_addr, &is_new);
     track_packet_loss(room, msg.seq);
     printf("DEBUG: PING from room %u (seq %lu) [",
            (unsigned int)msg.room_id, (unsigned long)msg.seq);
     uip_debug_ipaddr_print(sender_addr);
     printf("]\n");
+    if(is_new) {
+      send_cfg_to_room(room);
+    }
   } else if(msg.type == MSG_ALARM) {
-    room = find_or_add_room(msg.room_id, sender_addr);
+    room = find_or_add_room(msg.room_id, sender_addr, &is_new);
     track_packet_loss(room, msg.seq);
     record_alarm(&msg);
     leds_on(LEDS_YELLOW);
@@ -250,6 +264,9 @@ static void receiver(struct simple_udp_connection *c,
            (unsigned int)msg.room_id, (unsigned long)msg.seq,
            (int)msg.temp, (unsigned int)msg.high_temp,
            (unsigned int)msg.presence);
+    if(is_new) {
+      send_cfg_to_room(room);
+    }
   }
 }
 /*---------------------------------------------------------------------------*/
@@ -396,6 +413,7 @@ static void cmd_thresh(const char *target_arg, const char *val_arg)
   }
 
   if(all_rooms) {
+    default_threshold = (int16_t)val;
     for(i = 0; i < MAX_ROOMS; i++) {
       if(rooms[i].used) {
         rooms[i].threshold = (int16_t)val;
@@ -404,7 +422,7 @@ static void cmd_thresh(const char *target_arg, const char *val_arg)
       }
     }
     if(updated == 0) {
-      printf("No rooms registered yet.\n");
+      printf("Default threshold set to %d C (no rooms registered yet).\n", val);
     } else {
       printf("Updated threshold to %d C for %d room(s).\n", val, updated);
     }
@@ -443,6 +461,7 @@ static void cmd_alarm(const char *target_arg, const char *state_arg)
   }
 
   if(all_rooms) {
+    default_alarms_enabled = enabled;
     for(i = 0; i < MAX_ROOMS; i++) {
       if(rooms[i].used) {
         rooms[i].alarms_enabled = enabled;
@@ -451,7 +470,8 @@ static void cmd_alarm(const char *target_arg, const char *state_arg)
       }
     }
     if(updated == 0) {
-      printf("No rooms registered yet.\n");
+      printf("Default alarms set %s (no rooms registered yet).\n",
+             enabled ? "ON" : "OFF");
     } else {
       printf("Set alarms %s for %d room(s).\n",
              enabled ? "ON" : "OFF", updated);

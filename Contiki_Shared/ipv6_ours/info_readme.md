@@ -73,14 +73,14 @@ The WSN uses a **star/tree (RPL) topology** with one central sink node and multi
 
 ### Receiver — `sink-node` (`unicast-receiver_our.c`)
 - [ X ] **Define message format / protocol:** Agree on a shared struct or text format for alarms (room ID, alarm type, values) and config commands (threshold, enable/disable).
-- [ ] **Notification buffer (last 5):** Store the last 5 received alarm notifications in a circular/FIFO buffer inside `receiver()`.
+- [ X ] **Notification buffer (last 5):** Store the last 5 received alarm notifications in a circular/FIFO buffer inside `receiver()`.
 - [ X ] **Room node registry:** Save each reporting room's `sender_addr` so the sink can send configuration updates back.
 - [ X ] **Serial console (`serial_line_event_message`):** Add interactive commands on the sink's serial port to:
   - [ X ] Print/consult the last 5 notifications.
   - [ X ] Modify the temperature threshold and push it to registered room nodes (`simple_udp_sendto`).
   - [ X ] Enable/disable alarm notifications and push the state to registered room nodes.
 - [ ] *(Optional — basic security)* Filter incoming alarms in `receiver()` against an allowlist of predefined room IPv6 addresses (`uip_ipaddr_cmp`) or node IDs.
-- [ ] *(Optional — late-joiner sync)* Auto-sync current config (`MSG_CFG`) when a new room sends its first `PING`.
+- [ X ] *(Optional — late-joiner sync)* Auto-sync current config (`MSG_CFG`) when a new room sends its first `PING`.
 
 ### Sender — `room-node` (`unicast-sender_our.c`)
 - [ X ] **Activity indicator:** Add a 1-second `etimer` to toggle the **Green LED** continuously.
