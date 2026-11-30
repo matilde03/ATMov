@@ -59,6 +59,7 @@
 /* Send periodic PING messages once every configured interval. */
 #define SEND_INTERVAL		(60 * CLOCK_SECOND)
 #define SEND_TIME		(random_rand() % (SEND_INTERVAL))
+#define INITIAL_PING_DELAY	((5 + (random_rand() % 10)) * CLOCK_SECOND)
 
 /* Runtime communication state and the latest received configuration. */
 static struct simple_udp_connection unicast_connection;
@@ -244,6 +245,7 @@ PROCESS_THREAD(room_net_process, ev, data)
   static struct etimer periodic_timer;
   static struct etimer send_timer;
   static uint8_t ping_pending;
+  static uint8_t registered;
 
   uip_ipaddr_t *addr;
 
@@ -258,7 +260,9 @@ PROCESS_THREAD(room_net_process, ev, data)
   simple_udp_register(&unicast_connection, UDP_PORT,
                       NULL, UDP_PORT, receiver);
 
-  etimer_set(&periodic_timer, SEND_INTERVAL);
+  ping_pending = 1;
+  registered = 0;
+  etimer_set(&send_timer, INITIAL_PING_DELAY);
 
   while(1) {
 
@@ -280,8 +284,16 @@ PROCESS_THREAD(room_net_process, ev, data)
         memset(&msg, 0, sizeof(msg));
         msg.type = MSG_PING;
         send_message(&msg, addr);
+        if(!registered) {
+          registered = 1;
+          etimer_set(&periodic_timer, SEND_INTERVAL);
+        }
       } else {
-        printf("Service %d not found\n", SERVICE_ID);
+        printf("DEBUG: Service %d not found\n", SERVICE_ID);
+        if(!registered) {
+          ping_pending = 1;
+          etimer_set(&send_timer, INITIAL_PING_DELAY);
+        }
       }
     }
 
