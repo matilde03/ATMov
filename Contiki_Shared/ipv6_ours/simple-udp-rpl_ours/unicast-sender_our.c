@@ -150,6 +150,9 @@ static int send_message(struct wsn_msg *msg, const uip_ipaddr_t *addr)
   }
 
   tx_seq = msg->seq;
+  if(msg->type == MSG_PING) {
+    printf("DEBUG: ");
+  }
   printf("Sending %s (seq %lu) to ",
          msg->type == MSG_ALARM ? "ALARM" : "PING",
          (unsigned long)msg->seq);

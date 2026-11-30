@@ -53,6 +53,9 @@
 #define SERVICE_ID 190
 
 #define MAX_ROOMS 16
+#define ALARM_BUF_SIZE 5
+#define DEFAULT_THRESHOLD 25
+#define DEFAULT_ALARMS_ENABLED 1
 
 struct room_entry {
   uint8_t used;
@@ -61,11 +64,27 @@ struct room_entry {
   uint8_t has_seq;
   uint32_t last_seq;
   uint32_t lost_packets;
+  int16_t threshold;
+  uint8_t alarms_enabled;
+};
+
+struct alarm_entry {
+  uint16_t room_id;
+  uint32_t seq;
+  unsigned long timestamp_sec;
+  int16_t temp;
+  uint8_t high_temp;
+  uint8_t presence;
 };
 
 static struct simple_udp_connection unicast_connection;
 static struct room_entry rooms[MAX_ROOMS];
 static uint32_t total_lost_packets = 0;
+static uint32_t cfg_seq = 0;
+
+static struct alarm_entry alarm_buf[ALARM_BUF_SIZE];
+static uint8_t alarm_head = 0;
+static uint8_t alarm_count = 0;
 
 /*---------------------------------------------------------------------------*/
 PROCESS(sink_net_process, "Sink network process");
@@ -92,11 +111,72 @@ static struct room_entry *find_or_add_room(uint16_t room_id, const uip_ipaddr_t 
     memset(&rooms[free_idx], 0, sizeof(rooms[free_idx]));
     rooms[free_idx].used = 1;
     rooms[free_idx].room_id = room_id;
+    rooms[free_idx].threshold = DEFAULT_THRESHOLD;
+    rooms[free_idx].alarms_enabled = DEFAULT_ALARMS_ENABLED;
     uip_ipaddr_copy(&rooms[free_idx].addr, addr);
     return &rooms[free_idx];
   }
 
   return NULL;
+}
+/*---------------------------------------------------------------------------*/
+static struct room_entry *find_room_by_id(uint16_t room_id)
+{
+  int i;
+
+  for(i = 0; i < MAX_ROOMS; i++) {
+    if(rooms[i].used && rooms[i].room_id == room_id) {
+      return &rooms[i];
+    }
+  }
+  return NULL;
+}
+/*---------------------------------------------------------------------------*/
+static void record_alarm(const struct wsn_msg *msg)
+{
+  struct alarm_entry *entry = &alarm_buf[alarm_head];
+
+  entry->room_id = msg->room_id;
+  entry->seq = msg->seq;
+  entry->timestamp_sec = clock_seconds();
+  entry->temp = msg->temp;
+  entry->high_temp = msg->high_temp;
+  entry->presence = msg->presence;
+
+  alarm_head = (alarm_head + 1) % ALARM_BUF_SIZE;
+  if(alarm_count < ALARM_BUF_SIZE) {
+    alarm_count++;
+  }
+}
+/*---------------------------------------------------------------------------*/
+static int send_cfg_to_room(struct room_entry *room)
+{
+  struct wsn_msg msg;
+  uint8_t buf[PROTOCOL_MAX_BUF];
+  int len;
+
+  if(room == NULL || !room->used) {
+    return -1;
+  }
+
+  cfg_seq++;
+  memset(&msg, 0, sizeof(msg));
+  msg.type = MSG_CFG;
+  msg.seq = cfg_seq;
+  msg.threshold = room->threshold;
+  msg.alarms_enabled = room->alarms_enabled;
+
+  len = protocol_encode(&msg, buf, sizeof(buf));
+  if(len <= 0) {
+    printf("Failed to encode CFG for room %u\n", (unsigned int)room->room_id);
+    return -1;
+  }
+
+  simple_udp_sendto(&unicast_connection, buf, len, &room->addr);
+  printf("DEBUG: Sent CFG (seq %lu) to room %u: thresh=%d C, alarms=%s\n",
+         (unsigned long)msg.seq, (unsigned int)room->room_id,
+         (int)room->threshold, room->alarms_enabled ? "ON" : "OFF");
+  return 0;
 }
 /*---------------------------------------------------------------------------*/
 static void track_packet_loss(struct room_entry *room, uint32_t seq)
@@ -157,15 +237,16 @@ static void receiver(struct simple_udp_connection *c,
   if(msg.type == MSG_PING) {
     room = find_or_add_room(msg.room_id, sender_addr);
     track_packet_loss(room, msg.seq);
-    printf("PING from room %u (seq %lu) [",
+    printf("DEBUG: PING from room %u (seq %lu) [",
            (unsigned int)msg.room_id, (unsigned long)msg.seq);
     uip_debug_ipaddr_print(sender_addr);
     printf("]\n");
   } else if(msg.type == MSG_ALARM) {
     room = find_or_add_room(msg.room_id, sender_addr);
     track_packet_loss(room, msg.seq);
+    record_alarm(&msg);
     leds_on(LEDS_YELLOW);
-    printf("ALARM from room %u (seq %lu): temp=%d, high_temp=%u, presence=%u\n",
+    printf("ALARM from room %u (seq %lu): temp=%d C, high_temp=%u, presence=%u\n",
            (unsigned int)msg.room_id, (unsigned long)msg.seq,
            (int)msg.temp, (unsigned int)msg.high_temp,
            (unsigned int)msg.presence);
@@ -252,12 +333,50 @@ static void cmd_help(void)
 /*---------------------------------------------------------------------------*/
 static void cmd_alarms(void)
 {
-  printf("[TODO] alarms: not implemented yet\n");
+  uint8_t i;
+  uint8_t start;
+
+  leds_off(LEDS_YELLOW);
+
+  if(alarm_count == 0) {
+    printf("No alarm notifications recorded.\n");
+    return;
+  }
+
+  start = (alarm_head + ALARM_BUF_SIZE - alarm_count) % ALARM_BUF_SIZE;
+  printf("Last %u alarm notification(s) (oldest -> newest):\n",
+         (unsigned int)alarm_count);
+  for(i = 0; i < alarm_count; i++) {
+    struct alarm_entry *e = &alarm_buf[(start + i) % ALARM_BUF_SIZE];
+    printf("  #%u [t=%lus] Room %u (seq %lu): temp=%d C, high_temp=%u, presence=%u\n",
+           (unsigned int)(i + 1), e->timestamp_sec,
+           (unsigned int)e->room_id, (unsigned long)e->seq,
+           (int)e->temp, (unsigned int)e->high_temp,
+           (unsigned int)e->presence);
+  }
 }
 /*---------------------------------------------------------------------------*/
 static void cmd_rooms(void)
 {
-  printf("[TODO] rooms: not implemented yet\n");
+  int i;
+  int count = 0;
+
+  printf("Registered rooms:\n");
+  for(i = 0; i < MAX_ROOMS; i++) {
+    if(rooms[i].used) {
+      count++;
+      printf("  Room %u [", (unsigned int)rooms[i].room_id);
+      uip_debug_ipaddr_print(&rooms[i].addr);
+      printf("] last_seq=%lu lost=%lu\n",
+             (unsigned long)rooms[i].last_seq,
+             (unsigned long)rooms[i].lost_packets);
+    }
+  }
+
+  if(count == 0) {
+    printf("  (none yet)\n");
+  }
+  printf("Total lost packets: %lu\n", (unsigned long)total_lost_packets);
 }
 /*---------------------------------------------------------------------------*/
 static void cmd_thresh(const char *target_arg, const char *val_arg)
@@ -266,17 +385,38 @@ static void cmd_thresh(const char *target_arg, const char *val_arg)
   uint16_t room_id;
   int val;
   char extra;
+  int i;
+  int updated = 0;
 
   if(parse_room_target(target_arg, &all_rooms, &room_id) < 0 ||
-     sscanf(val_arg, "%d%c", &val, &extra) != 1) {
-    printf("Usage: thresh <room|*> <val>\n");
+     sscanf(val_arg, "%d%c", &val, &extra) != 1 ||
+     val < -100 || val > 100) {
+    printf("Usage: thresh <room|*> <val> (-100..100)\n");
     return;
   }
 
   if(all_rooms) {
-    printf("[TODO] thresh: set all rooms (*) to %d C\n", val);
+    for(i = 0; i < MAX_ROOMS; i++) {
+      if(rooms[i].used) {
+        rooms[i].threshold = (int16_t)val;
+        send_cfg_to_room(&rooms[i]);
+        updated++;
+      }
+    }
+    if(updated == 0) {
+      printf("No rooms registered yet.\n");
+    } else {
+      printf("Updated threshold to %d C for %d room(s).\n", val, updated);
+    }
   } else {
-    printf("[TODO] thresh: set room %u to %d C\n", (unsigned int)room_id, val);
+    struct room_entry *room = find_room_by_id(room_id);
+    if(room == NULL) {
+      printf("Room %u not registered.\n", (unsigned int)room_id);
+      return;
+    }
+    room->threshold = (int16_t)val;
+    send_cfg_to_room(room);
+    printf("Updated room %u threshold to %d C.\n", (unsigned int)room_id, val);
   }
 }
 /*---------------------------------------------------------------------------*/
@@ -285,6 +425,8 @@ static void cmd_alarm(const char *target_arg, const char *state_arg)
   uint8_t all_rooms;
   uint16_t room_id;
   uint8_t enabled;
+  int i;
+  int updated = 0;
 
   if(parse_room_target(target_arg, &all_rooms, &room_id) < 0) {
     printf("Usage: alarm <room|*> <on|off>\n");
@@ -301,9 +443,28 @@ static void cmd_alarm(const char *target_arg, const char *state_arg)
   }
 
   if(all_rooms) {
-    printf("[TODO] alarm: set all rooms (*) to %s\n", enabled ? "ON" : "OFF");
+    for(i = 0; i < MAX_ROOMS; i++) {
+      if(rooms[i].used) {
+        rooms[i].alarms_enabled = enabled;
+        send_cfg_to_room(&rooms[i]);
+        updated++;
+      }
+    }
+    if(updated == 0) {
+      printf("No rooms registered yet.\n");
+    } else {
+      printf("Set alarms %s for %d room(s).\n",
+             enabled ? "ON" : "OFF", updated);
+    }
   } else {
-    printf("[TODO] alarm: set room %u to %s\n",
+    struct room_entry *room = find_room_by_id(room_id);
+    if(room == NULL) {
+      printf("Room %u not registered.\n", (unsigned int)room_id);
+      return;
+    }
+    room->alarms_enabled = enabled;
+    send_cfg_to_room(room);
+    printf("Set room %u alarms %s.\n",
            (unsigned int)room_id, enabled ? "ON" : "OFF");
   }
 }
@@ -312,6 +473,8 @@ static void cmd_status(const char *target_arg)
 {
   uint8_t all_rooms;
   uint16_t room_id;
+  int i;
+  int count = 0;
 
   if(parse_room_target(target_arg, &all_rooms, &room_id) < 0) {
     printf("Usage: status <room|*>\n");
@@ -319,9 +482,33 @@ static void cmd_status(const char *target_arg)
   }
 
   if(all_rooms) {
-    printf("[TODO] status: show all rooms (*)\n");
+    printf("Sink status: stored_alarms=%u/%u, total_lost=%lu\n",
+           (unsigned int)alarm_count, (unsigned int)ALARM_BUF_SIZE,
+           (unsigned long)total_lost_packets);
+    for(i = 0; i < MAX_ROOMS; i++) {
+      if(rooms[i].used) {
+        count++;
+        printf("  Room %u: thresh=%d C, alarms=%s, last_seq=%lu, lost=%lu\n",
+               (unsigned int)rooms[i].room_id, (int)rooms[i].threshold,
+               rooms[i].alarms_enabled ? "ON" : "OFF",
+               (unsigned long)rooms[i].last_seq,
+               (unsigned long)rooms[i].lost_packets);
+      }
+    }
+    if(count == 0) {
+      printf("  (no rooms registered yet)\n");
+    }
   } else {
-    printf("[TODO] status: show room %u\n", (unsigned int)room_id);
+    struct room_entry *room = find_room_by_id(room_id);
+    if(room == NULL) {
+      printf("Room %u not registered.\n", (unsigned int)room_id);
+      return;
+    }
+    printf("Room %u: thresh=%d C, alarms=%s, last_seq=%lu, lost=%lu\n",
+           (unsigned int)room->room_id, (int)room->threshold,
+           room->alarms_enabled ? "ON" : "OFF",
+           (unsigned long)room->last_seq,
+           (unsigned long)room->lost_packets);
   }
 }
 /*---------------------------------------------------------------------------*/
