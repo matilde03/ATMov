@@ -52,27 +52,34 @@
 #include <stdlib.h>
 #include <errno.h>
 
+/* UDP and protocol settings for communication with the room sink. */
 #define UDP_PORT 1234
 #define SERVICE_ID 190
 
+/* Send periodic PING messages once every configured interval. */
 #define SEND_INTERVAL		(60 * CLOCK_SECOND)
 #define SEND_TIME		(random_rand() % (SEND_INTERVAL))
 
+/* Runtime communication state and the latest received configuration. */
 static struct simple_udp_connection unicast_connection;
 static int16_t temp_threshold = 25;
 static uint8_t alarms_enabled = 1;
 static uint32_t last_cfg_seq = 0;
 
+/* Sequence number shared by PING and ALARM messages sent by this room. */
 static uint32_t tx_seq = 0;
 
 static process_event_t alarm_event;
 
+/* Circular buffer for alarms that cannot be sent immediately. */
 #define ALARM_QUEUE_SIZE 8
 static struct wsn_msg pending_alarms[ALARM_QUEUE_SIZE];
 static uint8_t alarm_head, alarm_count;
 
+/* Previous reportable states are used to detect state transitions. */
 static uint8_t previous_high, previous_presence;
 
+/* Declare the three cooperating Contiki processes for this application. */
 PROCESS(room_net_process, "Room network process");
 PROCESS(room_led_process, "Room activity LED process");
 PROCESS(room_sensor_process, "Room sensor and actuator process");
@@ -90,6 +97,7 @@ static void receiver(struct simple_udp_connection *c,
 {
   struct wsn_msg msg;
 
+  /* Ignore malformed packets; protocol_decode validates the message format. */
   if(protocol_decode(data, datalen, &msg) < 0) {
     printf("Invalid packet received on port %d (len %d)\n",
            receiver_port, datalen);
@@ -98,6 +106,7 @@ static void receiver(struct simple_udp_connection *c,
 
   if(msg.type == MSG_CFG) {
 
+    /* Configuration numbers must increase; zero resets sequencing semantics. */
     if(msg.seq <= last_cfg_seq && last_cfg_seq != 0) {
       return;
     }
@@ -119,10 +128,12 @@ static void set_global_address(void)
   int i;
   uint8_t state;
 
+  /* Assign the fixed IPv6 prefix and derive the interface identifier. */
   uip_ip6addr(&ipaddr, 0xaaaa, 0, 0, 0, 0, 0, 0, 0);
   uip_ds6_set_addr_iid(&ipaddr, &uip_lladdr);
   uip_ds6_addr_add(&ipaddr, 0, ADDR_AUTOCONF);
 
+  /* Print only addresses that are either tentative or preferred. */
   printf("IPv6 addresses: ");
   for(i = 0; i < UIP_DS6_ADDR_NB; i++) {
     state = uip_ds6_if.addr_list[i].state;
@@ -140,6 +151,7 @@ static int send_message(struct wsn_msg *msg, const uip_ipaddr_t *addr)
   uint8_t buf[PROTOCOL_MAX_BUF];
   int len;
 
+  /* Fill sender metadata before encoding the protocol message. */
   msg->room_id = node_id;
   msg->seq = tx_seq + 1;
 
@@ -164,6 +176,7 @@ static int send_message(struct wsn_msg *msg, const uip_ipaddr_t *addr)
 static void notify_network(void)
 {
 
+  /* Post the alarm event first; polling is a fallback if the queue is busy. */
   if(process_post(&room_net_process, alarm_event, NULL) != PROCESS_ERR_OK) {
 
     process_poll(&room_net_process);
@@ -181,6 +194,7 @@ static void queue_alarm(int16_t temperature, uint8_t high, uint8_t presence)
     return;
   }
 
+  /* Locate the next free circular-buffer slot. */
   index = (alarm_head + alarm_count) % ALARM_QUEUE_SIZE;
 
   msg = &pending_alarms[index];
@@ -206,6 +220,7 @@ static void send_pending_alarms(void)
     return;
   }
 
+  /* Defer delivery until the RPL sink has registered with service ID 190. */
   addr = servreg_hack_lookup(SERVICE_ID);
   if(addr == NULL) {
     return;
@@ -213,6 +228,7 @@ static void send_pending_alarms(void)
 
   if(send_message(&pending_alarms[alarm_head], addr)) {
 
+    /* Advance the queue only after the oldest alarm is sent successfully. */
     alarm_head = (alarm_head + 1) % ALARM_QUEUE_SIZE;
     alarm_count--;
   }
@@ -247,6 +263,7 @@ PROCESS_THREAD(room_net_process, ev, data)
 
     if(ev == PROCESS_EVENT_TIMER && data == &periodic_timer) {
       etimer_reset(&periodic_timer);
+      /* Add jitter to the PING timer to spread transmissions across rooms. */
       etimer_set(&send_timer, SEND_TIME);
       ping_pending = 1;
     }
@@ -256,6 +273,7 @@ PROCESS_THREAD(room_net_process, ev, data)
       ping_pending = 0;
       addr = servreg_hack_lookup(SERVICE_ID);
       if(addr != NULL) {
+        /* PINGs are stateless; only the sequence number and room ID are needed. */
         memset(&msg, 0, sizeof(msg));
         msg.type = MSG_PING;
         send_message(&msg, addr);
@@ -305,6 +323,7 @@ static const char *mode_name(void)
 static void print_status(void)
 {
   int16_t temp = sensors_get_temperature(clock_seconds());
+  /* Include both sensor state and the active configuration in one snapshot. */
   printf("Room %u: temp=%d C, mode=%s, threshold=%d C, presence=%u, alarms=%s\n",
          (unsigned int)node_id, (int)temp, mode_name(), (int)temp_threshold,
          (unsigned int)sensors_get_presence(), alarms_enabled ? "ON" : "OFF");
@@ -344,6 +363,7 @@ static void handle_room_command(const char *line)
   char verb[24], arg1[24], arg2[24], arg3[24], extra[2];
   long a, b, c;
 
+  /* Read up to four arguments and one extra field to detect trailing input. */
   int n = sscanf(line, "%23s %23s %23s %23s %1s", verb, arg1, arg2, arg3, extra);
 
   if(n <= 0) {
@@ -386,10 +406,12 @@ static void sample_sensors(void)
   int16_t temperature = sensors_get_temperature(clock_seconds());
   uint8_t presence = sensors_get_presence();
 
+  /* Calculate whether each alarm condition is active and reportable. */
   uint8_t high = temperature > temp_threshold;
   uint8_t report_high = high && alarms_enabled;
   uint8_t report_presence = presence && alarms_enabled;
 
+  /* Map physical conditions to visible red and yellow LED indicators. */
   if(high) { leds_on(LEDS_RED); } else { leds_off(LEDS_RED); }
   if(presence) { leds_on(LEDS_YELLOW); } else { leds_off(LEDS_YELLOW); }
 
@@ -397,9 +419,11 @@ static void sample_sensors(void)
     alarm_head = alarm_count = 0;
   } else if((report_high && !previous_high) ||
             (report_presence && !previous_presence)) {
+    /* Queue only rising transitions so normal periodic samples do not repeat alarms. */
     queue_alarm(temperature, high, presence);
   }
 
+  /* Preserve this sample for transition detection during the next interval. */
   previous_high = report_high;
   previous_presence = report_presence;
 
