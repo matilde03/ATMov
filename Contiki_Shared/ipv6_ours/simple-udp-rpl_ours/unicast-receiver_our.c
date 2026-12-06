@@ -77,6 +77,8 @@ struct alarm_entry {
   uint8_t presence;
 };
 
+static const uint16_t allowed_room_ids[] = {2, 3, 4, 5};
+
 static struct simple_udp_connection unicast_connection;
 static struct room_entry rooms[MAX_ROOMS];
 static uint32_t total_lost_packets = 0;
@@ -226,6 +228,20 @@ static void track_packet_loss(struct room_entry *room, uint32_t seq)
   }
 }
 /*---------------------------------------------------------------------------*/
+/* Check whether the room ID belongs to the predefined allowlist. */
+static int is_room_allowed(uint16_t room_id)
+{
+  unsigned int i;
+
+  for(i = 0; i < sizeof(allowed_room_ids) / sizeof(allowed_room_ids[0]); i++) {
+    if(allowed_room_ids[i] == room_id) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/*---------------------------------------------------------------------------*/
 static void receiver(struct simple_udp_connection *c,
          const uip_ipaddr_t *sender_addr,
          uint16_t sender_port,
@@ -242,6 +258,19 @@ static void receiver(struct simple_udp_connection *c,
     printf("Invalid packet from ");
     uip_debug_ipaddr_print(sender_addr);
     printf(" (len %d)\n", datalen);
+    return;
+  }
+
+  if((msg.type == MSG_PING || msg.type == MSG_ALARM) &&
+    !is_room_allowed(msg.room_id)) {
+
+    printf("%s rejected: unauthorized room %u [",
+          msg.type == MSG_ALARM ? "ALARM" : "PING",
+          (unsigned int)msg.room_id);
+
+    uip_debug_ipaddr_print(sender_addr);
+    printf("]\n");
+
     return;
   }
 

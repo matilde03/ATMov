@@ -83,7 +83,7 @@ The WSN uses a **star/tree (RPL) topology** with one central sink node and multi
 | [ X ] | [ ] | **Serial console (`alarm`):** Enable/disable alarm notifications (`<room\|*>`) and push `MSG_CFG` via `simple_udp_sendto`. |
 | [ X ] | [ ] | **Serial console (`rooms` / `status` / `clear` / `help`):** List rooms, inspect status, and reset packet-loss counters (clears Red LED). |
 | [ X ] | [ ] | *(Optional — late-joiner sync)* Auto-sync current config (`MSG_CFG`) when a new room sends its first packet. |
-| [ ] | [ ] | *(Optional — basic security)* Filter incoming alarms in `receiver()` against an allowlist of predefined room IPv6 addresses (`uip_ipaddr_cmp`) or node IDs. |
+| [ X ] | [ ] | *(Optional — basic security)* Filter incoming alarms in `receiver()` against an allowlist of predefined room IPv6 addresses (`uip_ipaddr_cmp`) or node IDs. |
 
 ### Sender — `room-node` (`unicast-sender_our.c`)
 
@@ -94,4 +94,4 @@ The WSN uses a **star/tree (RPL) topology** with one central sink node and multi
 | [ X ] | [ ] | **Presence & light control:** Read/emulate people presence and turn the **Yellow LED** ON when people are detected (OFF otherwise). |
 | [ X ] | [ ] | **Alarm reporting:** Send `MSG_ALARM` to the sink via `simple_udp_sendto` when alarms are enabled and triggered. |
 | [ X ] | [ ] | **Config listener:** Parse incoming threshold and enable/disable (`MSG_CFG`) commands from the sink inside `receiver()`. |
-| [ ] | [ ] | *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (from `servreg_hack_lookup`) before applying config updates. |
+| [ X ] | [ ] | *(Optional — basic security)* In `receiver()`, verify `uip_ipaddr_cmp(sender_addr, sink_addr)` (from `servreg_hack_lookup`) before applying config updates. |
