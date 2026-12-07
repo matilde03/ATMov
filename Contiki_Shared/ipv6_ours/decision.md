@@ -25,12 +25,13 @@ Every packet includes a monotonically increasing **sequence number (`seq`)** per
 
 ---
 
-## 3. Planned Project Files (`simple-udp-rpl_ours/`)
+## 3. Project Files (`simple-udp-rpl_ours/`)
 
-* `unicast-receiver_our.c` — Sink node (`sink-node`): RPL DAG root, room registry, 5-notification buffer, packet-loss counter (future), and serial console.
-* `unicast-sender_our.c` — Room nodes (`room-node-1..N`): LEDs (green activity, red temp, yellow presence), emulated sensors, `PING` & `ALARM` sender, and `CFG` listener.
+* `unicast-receiver_our.c` — Sink node (`sink-node`): RPL DAG root, room registry, 5-notification buffer, per-room packet-loss tracking, allowlist filtering, late-joiner config sync, and serial console.
+* `unicast-sender_our.c` — Room nodes (`room-node-1..N`): LEDs (green activity, red temp, yellow presence), room serial console, edge-triggered `ALARM` queue, `PING` sender, and `CFG` listener with sink-address verification.
+* `sensors_emulated.h` / `sensors_emulated.c` — Standalone sensor emulator (manual, constant, and fixed-point sine-wave temperature without `libm`, plus people presence).
 * `protocol.h` / `protocol.c` — Shared message struct and encode/decode layer (currently ASCII, swappable to binary).
-* `Makefile` — Build configuration pointing to `/home/user/Desktop/contiki` and linking `protocol.c`.
+* `Makefile` — Build configuration pointing to `/home/user/Desktop/contiki` with `PROJECT_SOURCEFILES += protocol.c sensors_emulated.c`.
 * `project_2_sim1.csc` — Cooja simulation setup.
 
 ---
@@ -60,7 +61,7 @@ Every packet includes a monotonically increasing **sequence number (`seq`)** per
 
 ### 5-Notification Buffer & Per-Room Config
 * **Circular FIFO Buffer (`alarm_buf[5]`):** Stores the last 5 received `MSG_ALARM` notifications (`room_id`, `seq`, `timestamp`, `temp`, `high_temp`, `presence`), overwriting the oldest entry when full.
-* **Per-Room State:** Each registered `room_entry` tracks its own `threshold` (default `25`) and `alarms_enabled` (default `1`) so individual rooms or all rooms (`*`) can be configured independently.
+* **Per-Room State & Late-Joiner Sync:** Each registered `room_entry` tracks its own `threshold` (default `25`) and `alarms_enabled` (default `1`). Running `thresh *` or `alarm *` also updates `default_threshold` / `default_alarms_enabled`; whenever a new room registers (`is_new == 1`), the sink initializes it with those defaults and immediately pushes `MSG_CFG`.
 
 ---
 
@@ -73,10 +74,27 @@ Each node separates independent responsibilities into dedicated stackless Contik
   2. `sink_led_process` — 1-second `etimer` toggling `LEDS_GREEN` (activity heartbeat).
   3. `sink_console_process` — Waits on `serial_line_event_message` and dispatches CLI commands.
 
-* **`room-node` (`unicast-sender_our.c`) — Planned when room sensors/LEDs are added:**
-  1. `room_net_process` — `servreg-hack` lookup, periodic `PING`, sending `ALARM`, and receiving `CFG`.
+* **`room-node` (`unicast-sender_our.c`) — Implemented:**
+  1. `room_net_process` — `servreg-hack` lookup, faster initial `PING` (`5–14 s` with retry while `addr == NULL`, then 60 s `SEND_INTERVAL`), queued `ALARM` transmission, and `CFG` reception (calls `process_poll(&room_sensor_process)` for immediate re-evaluation).
   2. `room_led_process` — 1-second `etimer` toggling `LEDS_GREEN`.
-  3. `room_sensor_process` — Periodic temperature/presence sampling, Red/Yellow LED actuation, and notifying `room_net_process` via Contiki events (`process_post`) when an alarm triggers.
+  3. `room_sensor_process` — 1-second sensor sampling + room serial console, Red/Yellow LED actuation, edge-triggered alarm queueing (`pending_alarms[8]`), and waking `room_net_process` via `process_post()` (with `process_poll()` fallback).
+
+---
+
+## 7. Emulated Sensors, Room Console & Log Filtering
+
+* **Sensor Emulation (`sensors_emulated.h/.c`):** Decoupled from `protocol.h` and networking. Supports `TEMP_MANUAL`, `TEMP_CONSTANT`, and `TEMP_SINE` (using a fixed-point quarter-wave lookup table with linear interpolation—no `libm` dependency) plus binary people presence (`0`/`1`).
+* **Room Serial Commands:** `<value>` / `temp <value>`, `constant <value>`, `sin <mean> <amp> <period>`, `presence <0|1>`, `status`, and `help` (with `strtol` range validation).
+* **Log Filtering (`DEBUG: `):** Repetitive logs (`PING` TX/RX, `Service 190 not found`, and periodic `sin` status) are prefixed with `"DEBUG: "` so Cooja's **Hide DEBUG:** toggle hides routine chatter while keeping `ALARM`, `CFG`, packet-loss, and command outputs visible.
+
+---
+
+## 8. Basic Security / Access Filtering
+
+* **Sink (`unicast-receiver_our.c`):** `allowed_room_ids[] = {2, 3, 4, 5}` + `is_room_allowed()` rejects `MSG_PING` and `MSG_ALARM` from unauthorized room IDs before registering or buffering.
+* **Rooms (`unicast-sender_our.c`):** `receiver()` verifies `uip_ipaddr_cmp(sender_addr, sink_addr)` against `servreg_hack_lookup(SERVICE_ID)` before applying `MSG_CFG`.
+* **Note for Report:** Without link-layer encryption or DTLS, IPv6/ID filtering provides basic access control against stray nodes rather than full cryptographic authentication.
+
 
 
 
