@@ -108,7 +108,6 @@ static struct room_entry *find_or_add_room(uint16_t room_id, const uip_ipaddr_t 
 
   for(i = 0; i < MAX_ROOMS; i++) {
     if(rooms[i].used && rooms[i].room_id == room_id) {
-      uip_ipaddr_copy(&rooms[i].addr, addr);
       return &rooms[i];
     }
     if(!rooms[i].used && free_idx < 0) {
@@ -261,17 +260,27 @@ static void receiver(struct simple_udp_connection *c,
     return;
   }
 
-  if((msg.type == MSG_PING || msg.type == MSG_ALARM) &&
-    !is_room_allowed(msg.room_id)) {
+  if(msg.type == MSG_PING || msg.type == MSG_ALARM) {
+    if(!is_room_allowed(msg.room_id)) {
+      printf("%s rejected: unauthorized room %u [",
+             msg.type == MSG_ALARM ? "ALARM" : "PING",
+             (unsigned int)msg.room_id);
+      uip_debug_ipaddr_print(sender_addr);
+      printf("]\n");
+      return;
+    }
 
-    printf("%s rejected: unauthorized room %u [",
-          msg.type == MSG_ALARM ? "ALARM" : "PING",
-          (unsigned int)msg.room_id);
-
-    uip_debug_ipaddr_print(sender_addr);
-    printf("]\n");
-
-    return;
+    room = find_room_by_id(msg.room_id);
+    if(room != NULL && !uip_ipaddr_cmp(&room->addr, sender_addr)) {
+      printf("SECURITY WARNING: %s claiming room %u rejected from unexpected address [",
+             msg.type == MSG_ALARM ? "ALARM" : "PING",
+             (unsigned int)msg.room_id);
+      uip_debug_ipaddr_print(sender_addr);
+      printf("], expected [");
+      uip_debug_ipaddr_print(&room->addr);
+      printf("]\n");
+      return;
+    }
   }
 
   if(msg.type == MSG_PING) {

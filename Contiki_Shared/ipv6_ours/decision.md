@@ -91,7 +91,7 @@ Each node separates independent responsibilities into dedicated stackless Contik
 
 ## 8. Basic Security / Access Filtering
 
-* **Sink (`unicast-receiver_our.c`):** `allowed_room_ids[] = {2, 3, 4, 5}` + `is_room_allowed()` rejects `MSG_PING` and `MSG_ALARM` from unauthorized room IDs before registering or buffering.
+* **Sink (`unicast-receiver_our.c`):** `allowed_room_ids[] = {2, 3, 4, 5}` + `is_room_allowed()` rejects `MSG_PING` and `MSG_ALARM` from unauthorized room IDs before registering or buffering. Once a room ID is registered, its IPv6 address is pinned: packets claiming that `room_id` from a different `sender_addr` are rejected with a `SECURITY WARNING` log.
 * **Rooms (`unicast-sender_our.c`):** `receiver()` verifies `uip_ipaddr_cmp(sender_addr, sink_addr)` against `servreg_hack_lookup(SERVICE_ID)` before applying `MSG_CFG`.
 * **Note for Report:** Without link-layer encryption or DTLS, IPv6/ID filtering provides basic access control against stray nodes rather than full cryptographic authentication.
 
