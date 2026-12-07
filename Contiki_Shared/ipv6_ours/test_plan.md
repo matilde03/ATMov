@@ -5,11 +5,11 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 ### Setup Before Testing
 * **Motes:**
   * `ID:1` — `sink-node` (`unicast-receiver_our.c`)
-  * `ID:2`, `ID:4`, `ID:5` — `room-node` (`unicast-sender_our.c`) inside `ID:1`'s radio range
-  * `ID:3` — `room-node` (`unicast-sender_our.c`) placed **outside** `ID:1`'s direct range, but **inside** `ID:4`'s range (tests multi-hop RPL: `3 -> 4 -> 1`)
+  * `ID:2`, `ID:3`, `ID:4` — `room-node` (`unicast-sender_our.c`) inside `ID:1`'s radio range
+  * `ID:5` — `room-node` (`unicast-sender_our.c`) placed **outside** `ID:1`'s direct range, but **inside** `ID:4`'s range (tests multi-hop RPL: `5 -> 4 -> 1`)
 * **Windows to keep open:**
   * **Network** (with **View $\rightarrow$ LEDs** and **Radio traffic** enabled)
-  * **Serial port** for `ID:1` (`sink-node`) and at least one room (`ID:2` or `ID:3`)
+  * **Serial port** for `ID:1` (`sink-node`) and at least one room (`ID:2` or `ID:5`)
   * **TimeLine** (shows LEDs over time)
 
 ---
@@ -34,7 +34,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
   2. On `ID:1`'s Serial port, run `help`, `rooms`, and `status *`.
   3. Toggle the **Hide DEBUG:** checkbox in `ID:1`'s Serial port.
 * **Expected result:**
-  * All 4 rooms (`2, 3, 4, 5`) appear in `rooms` and `status *`—including multi-hop `ID:3` (with a red RPL arrow `3 -> 4 -> 1` in Network view).
+  * All 4 rooms (`2, 3, 4, 5`) appear in `rooms` and `status *`—including multi-hop `ID:5` (with a red RPL arrow `5 -> 4 -> 1` in Network view).
   * Each room shows `thresh=25 C, alarms=ON, lost=0`.
   * Checking **Hide DEBUG:** hides `DEBUG: PING from room ...` lines while keeping `rooms` and `status *` outputs visible.
 
