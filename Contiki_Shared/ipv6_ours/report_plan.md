@@ -2,9 +2,11 @@
 
 > **Constraints (Lab Specification)**
 > - **Length:** Strictly **3 or 4 pages** (target: **4.0 full pages**).
-> - **Format:** LaTeX (`IEEEtran` 2-column conference layout recommended).
+> - **Format:** LaTeX (`IEEEtran` 2-column conference layout).
 > - **Required Metadata:** Project title, course (`ATMov 2026/2027`), **group number**, and **student names & IST IDs** on all delivered elements.
-> - **Required Topics:**
+> - **Writing Style:** **Direct, concrete, project-first, zero boilerplate.** No generic filler ("In today's world of IoT...") or long textbook summaries. Every theoretical concept is introduced in 1–2 sentences *strictly to justify or explain a concrete design choice in our implementation*.
+> - **No Citations / No References:** Do **not** include any `\cite{...}` commands, bibliography, or References section in the LaTeX report.
+> - **Required Topics (Lab Handout Section 4):**
 >   1. Application description (characteristics / requirements)
 >   2. Node Architecture and Network Architecture (both hardware and software)
 >   3. [Operating] System Support and Special Requirements
@@ -17,19 +19,12 @@
 ## 1. Recommended LaTeX Setup
 
 - **Document class:** `\documentclass[conference,a4paper]{IEEEtran}` (2-column, 10 pt)
-  - Standard for IST/MEEC engineering reports; fits ~2,800–3,200 words + 2 figures + 2–3 compact tables cleanly into 4 pages without cramping fonts or margins.
-  - *Alternative:* `\documentclass[10pt,a4paper,twocolumn]{article}` with `\usepackage[margin=1.8cm]{geometry}` if standard Arabic section numbering (`1, 2, 3`) is preferred over Roman numerals (`I, II, III`).
-- **Recommended packages:**
-  - `graphicx` (Cooja topology / PowerTracker plots)
-  - `tikz` (clean vector architecture/topology diagrams)
-  - `booktabs` (clean, compact tables)
-  - `microtype` (improves line-breaking and naturally saves space)
-  - `enumitem` (`nosep` compact bullet lists)
-  - `hyperref` / `cite`
-- **Suggested file layout (when creating the LaTeX project):**
+  - Clean, dense technical layout: fits ~2,800–3,200 words + 1–2 figures + 3 compact tables into **4 full pages** without cramped fonts.
+  - *Alternative:* `\documentclass[10pt,a4paper,twocolumn]{article}` with `\usepackage[margin=1.8cm]{geometry}` if Arabic section numbering (`1, 2, 3`) is preferred.
+- **Packages:** `graphicx`, `tikz`, `booktabs`, `microtype`, `enumitem` (`nosep`), `hyperref`.
+- **Suggested file layout:**
   - `report/main.tex`
-  - `report/refs.bib`
-  - `report/figures/` (Cooja topology screenshot, PowerTracker plot/table data)
+  - `report/figures/` (Cooja topology screenshot / TikZ diagram)
 
 ---
 
@@ -37,14 +32,14 @@
 
 | Section | Budget | Lecture PDFs Mapped | Visuals / Tables |
 | :--- | :---: | :--- | :--- |
-| **Title + Abstract** | ~0.25 pg | — | — |
-| **1. Application Description & Requirements** | ~0.40 pg | `7_NetArch` | — |
-| **2. Node & Network Architecture (HW & SW)** | ~0.85 pg | `6_NodeArch`, `7_NetArch` | **Fig. 1:** Network topology + node SW blocks |
-| **3. OS Support & Special Requirements** | ~0.65 pg | `10_OSSensNode1`, `11_OSSensNode2` | *(optional mini process diagram or inline list)* |
-| **4. Network Communications & Security** | ~0.85 pg | `13_SensNetCom`, `7_NetArch` *(+ upcoming RPL/6LoWPAN PDFs)* | **Table 1:** Application protocol (`PING`, `ALARM`, `CFG`) |
-| **5. Sensors and Actuators** | ~0.40 pg | `6_NodeArch` *(+ upcoming Sensors PDF)* | **Table 2:** LED & Serial CLI mapping |
-| **6. Energy Management & Validation** | ~0.60 pg | `12_EnergMng`, `13_SensNetCom` | **Table 3 / Fig. 2:** Cooja PowerTracker results |
-| **Conclusion & References** | *(included in Sec. 6 tail)* | — | 3–4 compact IEEE references |
+| **Title + Abstract** | ~0.20 pg | — | — |
+| **1. Application Description & Requirements** | ~0.35 pg | `7_NetArch`, `IoT` | — |
+| **2. Node & Network Architecture (HW & SW)** | ~0.75 pg | `6_NodeArch`, `7_NetArch`, `DevEmbSys` | **Fig. 1:** Network topology (`5 -> 4 -> 1`) + SW modules |
+| **3. OS Support & Protothread Design** | ~0.80 pg | `10_OSSensNode1`, `11_OSSensNode2`, `DevEmbSys` | **Table 1:** All 6 Protothreads (Sink & Room), triggers & roles |
+| **4. Network Communications & Security** | ~0.85 pg | `13_SensNetCom`, `IoT`, `7_NetArch` | **Table 2:** Protocol messages (`PING`, `ALARM`, `CFG`) + sizes |
+| **5. Sensors and Actuators** | ~0.40 pg | `Sensors & Actuators (1 & 2)`, `6_NodeArch` | *(compact inline LED/CLI summary)* |
+| **6. Energy Management & Validation** | ~0.65 pg | `12_EnergMng`, `13_SensNetCom` | **Table 3:** Cooja PowerTracker (ON / TX / RX %) + Payload comparison |
+| **Conclusion** | *(tail of Sec. 6)* | — | *(No references/citations)* |
 
 **Total:** ~4.0 pages.
 
@@ -52,128 +47,113 @@
 
 ## 3. Detailed Section-by-Section Content Plan
 
-### Title Block & Abstract (~0.25 pg)
-- **Title:** *Wireless Sensor Network Monitoring and Alarm System in Contiki* (or similar).
-- **Authors:** Group number, student names, IST numbers, course (`Mobile Applications and Technologies — 2026/2027`).
-- **Abstract (4–5 lines):** Concise summary of the building room monitoring and alarm system implemented in Contiki/Cooja over IEEE 802.15.4 / 6LoWPAN / RPL, highlighting its decoupled protocol, multi-hop operation, basic security, and energy-aware event-driven design.
+### Title Block & Abstract (~0.20 pg)
+- **Header:** Project title, Group number, Student names & IST IDs, ATMov 2026/2027.
+- **Abstract (3–4 lines):** Direct summary of what we built (5-node Contiki/Cooja room monitoring and alarm WSN over IEEE 802.15.4 / 6LoWPAN / RPL / UDP), its main features (multi-hop routing, 6-protothread event-driven architecture, decoupled protocol, IPv6-pinned security), and validation results.
 
 ---
 
-### Section 1: Application Description and Requirements (~0.40 pg)
-- **Use case & characteristics:** Building room monitoring and alarm system with heterogeneous nodes (multiple room sensor nodes reporting to a central sink).
-- **Room-node functional requirements:**
-  - Periodic local temperature and people-presence sensing (1 s interval).
-  - Local threshold evaluation and immediate visual actuation (Red LED for `temp > threshold`, Yellow LED for `presence == 1`, Green LED 1 s heartbeat).
-  - Edge-triggered alarm transmission to the sink when alarms are enabled.
-  - Periodic low-rate `PING` heartbeat for liveness and packet-loss monitoring.
-  - Remote reconfiguration of temperature threshold and alarm enable/disable state.
-- **Sink-node functional requirements:**
-  - Central collection of room telemetry/alarms and per-room state tracking.
-  - 5-notification circular FIFO buffer for recent alarms (`alarms` command clears unread indicator).
-  - Interactive serial console (`help`, `alarms`, `rooms`, `thresh`, `alarm`, `status`, `clear`) supporting targeted (`<room_id>`) and broadcast (`*`) commands, including automatic synchronization of late-joining rooms.
-  - Visual status indicators (Green heartbeat, latched Red packet-loss alert, latched Yellow unread-alarm alert).
-- **Open extension (brief mention):** Sink acts as a natural gateway boundary for future external/Part 1 integration (e.g., forwarding alarms over serial/border router).
+### Section 1: Application Description and Requirements (~0.35 pg)
+- **System goal:** Building room monitoring and alarm WSN with 1 central sink (`ID:1`) and 4 room nodes (`ID:2–5`).
+- **Room-node behavior:** Samples temperature and people presence every 1 s; drives local LEDs (Red = over-threshold, Yellow = presence, Green = 1 s heartbeat); sends edge-triggered `ALARM` packets when alarms are enabled; sends 60 s `PING` heartbeats; accepts remote `MSG_CFG` updates (threshold & alarm enable/disable).
+- **Sink-node behavior:** Tracks up to 16 rooms (`rooms[]`), buffers the last 5 alarms in a circular FIFO, detects packet loss via sequence gaps, provides a serial CLI (`alarms`, `rooms`, `thresh <id|*>`, `alarm <id|*>`, `status`, `clear`, `help`), auto-syncs late-joining rooms with current global defaults, and drives latched Red (packet loss) and Yellow (unread alarm) LEDs.
+- **IoT gateway boundary (1–2 sentences):** Following the *6LoWPAN Gateway* model (`IoT` slides), the sink acts as the natural integration point to bridge the WSN to external applications (e.g., Part 1 or a CoAP/MQTT-SN proxy).
 
 ---
 
-### Section 2: Node Architecture and Network Architecture (~0.85 pg)
-*Maps to `6_NodeArch.pdf` and `7_NetArch.pdf`.*
+### Section 2: Node Architecture and Network Architecture (~0.75 pg)
+*Maps to `6_NodeArch.pdf`, `7_NetArch.pdf`, and `Intro to Dev. of Embedded Systems`.*
 
-- **Hardware Node Architecture:**
-  - Connect to the standard 5-block WSN node model: **Controller (MCU)**, **Communication Device (RF Transceiver)**, **Sensors/Actuators**, **Memory (Flash/SRAM)**, and **Power Supply**.
-  - Compare physical motes studied in class (e.g., TelosB / Z1 / MoteIST++ with TI MSP430 + IEEE 802.15.4 CC2420 transceiver) with our choice of **Cooja motes** (host-compiled virtual motes with emulated 802.15.4 radio, LEDs, and serial UART) — explain the engineering trade-off (fast compilation, ample RAM for debugging/CLI, full network-stack fidelity vs. lack of cycle-accurate MSP430 CPU/LPM modeling).
-- **Network Architecture:**
-  - **Heterogeneous topology:** 1 Sink (`ID:1`, RPL DAG root) + 4 Room nodes (`ID:2–5`).
-  - **Single-hop & Multi-hop:** `ID:2, 3, 4` connect directly (1-hop) to `ID:1`; `ID:5` is placed out of direct radio range of `ID:1` and routes **multi-hop** via `ID:4` (`5 -> 4 -> 1`), illustrating store-and-forward relaying and path-loss constraints.
-  - **WSN design principles applied:** Distributed self-organization (RPL), **in-network processing** (local threshold checking instead of raw streaming), **adaptive fidelity** (infrequent `PING` "all is well" messages vs. immediate `ALARM` events), and exploiting node heterogeneity (resource-rich/always-on sink vs. lightweight room nodes).
-- **Software Architecture:**
-  - Clean modular separation across four components:
-    - `unicast-receiver_our.c` (sink logic, room registry, 5-alarm FIFO, serial CLI).
-    - `unicast-sender_our.c` (room sensing loop, alarm queue, network TX/RX).
-    - `protocol.h` / `protocol.c` (decoupled serialization/deserialization layer).
-    - `sensors_emulated.h` / `sensors_emulated.c` (decoupled emulated sensor backend).
-- **Figure 1:** Network topology (`ID:1` sink, `ID:2–4` 1-hop, `ID:5` 2-hop via `ID:4`) + high-level SW module block diagram.
+- **Hardware Node Model & Target Choice:**
+  - Maps the 5-block WSN node (MCU, 802.15.4 RF transceiver, sensors/actuators, Flash/SRAM, power supply) to real motes (e.g., TelosB/Z1/MoteIST++ with MSP430 + CC2420) vs. our **Cooja motes** target.
+  - Direct justification: Cooja motes run host-compiled native code inside Cooja's co-simulation (`DevEmbSys` slide 27), giving fast build/debug cycles and full Contiki network-stack fidelity, at the known cost of no cycle-accurate MSP430 CPU/LPM emulation.
+- **Network Topology & WSN Principles:**
+  - Heterogeneous 5-node topology: Sink `ID:1` (RPL DAG root), direct 1-hop rooms `ID:2, 3, 4`, and **multi-hop** room `ID:5` routed through `ID:4` (`5 -> 4 -> 1`).
+  - Applied principles: distributed self-organization (RPL), **in-network processing** (local threshold/LED decisions instead of streaming raw samples), and **adaptive fidelity** (low-rate 60 s `PING`s vs. immediate event-driven `ALARM`s).
+- **Software Modularity:**
+  - Embedded single-image build (`DevEmbSys` slide 6: application linked directly with Contiki OS components) organized into 4 decoupled units:
+    - `unicast-receiver_our.c` (sink logic + CLI)
+    - `unicast-sender_our.c` (room logic + CLI)
+    - `protocol.h` / `protocol.c` (packet encoding/decoding abstraction)
+    - `sensors_emulated.h` / `sensors_emulated.c` (sensor backend abstraction)
+- **Figure 1:** Clean Cooja topology screenshot (or TikZ diagram) showing `ID:1`, 1-hop `ID:2–4`, and multi-hop `5 -> 4 -> 1`, paired with the 4-module SW architecture.
 
 ---
 
-### Section 3: Operating System Support and Special Requirements (~0.65 pg)
-*Maps to `10_OSSensNode1.pdf` and `11_OSSensNode2.pdf`.*
+### Section 3: Operating System Support and Protothread Design (~0.80 pg)
+*Maps to `10_OSSensNode1.pdf`, `11_OSSensNode2.pdf`, and `DevEmbSys`.*
 
-- **WSN OS constraints & comparison:**
-  - Severe RAM/ROM limits (1–10 KB RAM, 10–100 KB ROM), no MMU/protected memory, concurrency-intensive I/O bursts, "never poll / never block" discipline.
-  - Brief comparison: traditional multi-threading (expensive per-thread stacks) vs. pure event-driven OS like **TinyOS** (single shared stack, split-phase calls, explicit state machines) vs. **Contiki** (event-driven kernel + **Protothreads**).
-- **Protothreads in Contiki:**
-  - Lightweight stackless threads (2 bytes state `lc_t`, single shared stack, C `switch`-based local continuations) offering sequential control flow (`PROCESS_WAIT_EVENT`, `PROCESS_WAIT_EVENT_UNTIL`) without manual state-machine boilerplate.
-  - Cooperative scheduling vs. preemptive interrupts (`process_poll()` safe from interrupt context) and practical constraints (`static` local variables across yields, no `switch` across yields).
-- **Our 3-Process Architecture per Node (`AUTOSTART_PROCESSES`):**
-  - **Sink (`ID:1`):** `sink_net_process` (RPL root, `servreg-hack`, UDP RX), `sink_led_process` (1 s Green heartbeat), `sink_console_process` (serial CLI).
-  - **Room (`ID:2–5`):** `room_net_process` (sink lookup, jittered initial `PING` + 60 s periodic `PING`, draining queued `ALARM`s, UDP RX), `room_led_process` (1 s Green heartbeat), `room_sensor_process` (1 s sampling, local LEDs, edge-triggered alarm queueing, room CLI).
-- **IPC & Timers:**
-  - Custom asynchronous event (`process_alloc_event()` + `process_post()`) from `room_sensor_process` to `room_net_process` when an alarm is queued (with `process_poll()` fallback if queue is full).
-  - `process_poll(&room_sensor_process)` triggered in the UDP `receiver()` callback when `MSG_CFG` arrives, ensuring immediate local LED/threshold re-evaluation.
-  - Event timers (`etimer`) for non-blocking periodic tasks (1 s LED/sampling, 5–14 s initial `PING`, 60 s steady-state `PING`).
+- **Why Contiki & Protothreads (brief, direct — 1 short paragraph):**
+  - WSN nodes have tiny RAM (2–16 KB) and no MMU, making per-thread stacks too costly while pure event-driven state machines (TinyOS style) fragment control flow. Contiki's **Protothreads** provide sequential, non-blocking code over a single shared stack with only 2 bytes of state (`lc_t`), cooperative scheduling, and `static` locals preserved across yields.
+- **Detailed Breakdown of All 6 Protothreads (`AUTOSTART_PROCESSES`) — Table 1 + concise explanation:**
+  - **Sink (`unicast-receiver_our.c`):**
+    1. `sink_net_process`: Initializes IPv6/RPL DAG root (`aaaa::/64`), registers `servreg-hack` (Service ID 190) and UDP port 1234, and sleeps waiting for events while the `receiver()` callback processes incoming `PING`/`ALARM` packets (security checks, room registry, sequence-gap loss detection, 5-alarm FIFO, late-joiner `MSG_CFG` sync).
+    2. `sink_led_process`: Wakes every 1 s via `etimer` to toggle the Green LED (system liveness).
+    3. `sink_console_process`: Blocks on `serial_line_event_message`; parses operator commands, updates room/global defaults, clears latched LEDs, and unicasts `MSG_CFG` packets.
+  - **Room (`unicast-sender_our.c`):**
+    4. `room_net_process`: Looks up sink via `servreg_hack_lookup(190)`; sends jittered initial `PING` (5–14 s) then 60 s `PING`s via `etimer`; wakes immediately on `alarm_event` (or poll) to drain `pending_alarms[8]`; receives sink-verified `MSG_CFG` in `receiver()` (deduplicated via `last_cfg_seq`).
+    5. `room_led_process`: Wakes every 1 s via `etimer` to toggle the Green LED.
+    6. `room_sensor_process`: Wakes on 1 s `etimer`, `serial_line_event_message`, or `PROCESS_EVENT_POLL`; reads emulated temperature/presence, updates Red & Yellow LEDs, detects rising-edge alarm transitions, queues alarms, and signals `room_net_process`.
+- **IPC, Timers & Embedded Debugging:**
+  - Async IPC via `process_alloc_event()` + `process_post()` (`sensor -> net`, with `process_poll()` fallback if queue full) and `process_poll(&room_sensor_process)` from UDP `receiver()` on `MSG_CFG` for instant LED/threshold re-evaluation.
+  - Directly addresses embedded debugging challenges (`DevEmbSys` slide 18: hard to observe/control/generate inputs) via room/sink serial CLIs and `"DEBUG: "` prefixes on repetitive logs for Cooja's *Hide DEBUG:* filter.
 
 ---
 
 ### Section 4: Network Communications and Security (~0.85 pg)
-*Maps to `13_SensNetCom.pdf`, `7_NetArch.pdf` (and upcoming Routing/RPL & 6LoWPAN PDFs).*
+*Maps to `13_SensNetCom.pdf`, `IoT`, and `7_NetArch.pdf`.*
 
-- **PHY & MAC Layer (IEEE 802.15.4):**
-  - 2.4 GHz ISM band (250 kbps, O-QPSK, 16 channels, 127-byte max PSDU), CSMA-CA channel access, link-layer ACKs, and wireless channel impairments (path loss $\gamma > 2$, multipath, interference).
-- **Network & Transport Stack (Contiki uIPv6):**
-  - **6LoWPAN** header compression/fragmentation over 802.15.4.
-  - **RPL** (IPv6 Routing Protocol for Low-Power and Lossy Networks) building a DODAG rooted at the sink (`aaaa::/64`) to support transparent multi-hop forwarding (`5 -> 4 -> 1`).
-  - **Service Discovery:** `servreg-hack` (Service ID 190) allows room nodes to discover the sink's IPv6 address dynamically without hardcoding.
-  - **UDP (`simple_udp_register`, port 1234):** Lightweight connectionless transport suitable for small periodic/event messages.
-- **Custom Application Protocol (`protocol.h/.c`):**
-  - Decoupled `struct wsn_msg` + `protocol_encode()` / `protocol_decode()` API isolating packet representation from application logic.
-  - Three message types: `MSG_PING` (liveness + seq), `MSG_ALARM` (room, seq, temp, high_temp flag, presence), `MSG_CFG` (seq, threshold, alarms_enabled).
-  - **Reliability / Monitoring:** Shared monotonic `tx_seq` across `PING` and `ALARM` lets the sink detect sequence gaps (packet loss) and latch the Red LED; `last_cfg_seq` deduplicates retransmitted `MSG_CFG` packets.
-  - **ASCII vs. Binary trade-off:** Currently human-readable ASCII (`Option A`, ~11–26 B) for easy Cooja debugging, with clean drop-in swap to packed binary (`Option B`, ~4–9 B) without modifying sender/receiver code.
-- **Basic Security:**
-  - **Application-layer defenses implemented:** Sink room-ID allowlist (`{2, 3, 4, 5}`), **IPv6 address pinning** per registered room (rejects spoofed `room_id` packets from a different IPv6 source and logs `SECURITY WARNING`), and room-side sender verification (`uip_ipaddr_cmp` against sink address from `servreg-hack`) before applying `MSG_CFG`.
-  - **Link-layer encryption discussion:** IEEE 802.15.4 AES-128 CCM\* security (Contiki `noncoresec_driver` via `project-conf.h` with pre-shared key) as the production-grade layer for confidentiality, integrity, and replay protection—and why it was analyzed rather than forced on Cooja motes for this prototype.
-- **Table 1:** Compact summary of `MSG_PING`, `MSG_ALARM`, `MSG_CFG` (direction, trigger, ASCII format, approximate size vs. binary Option B).
+- **Protocol Stack:**
+  - **IEEE 802.15.4 PHY/MAC:** 2.4 GHz ISM, 250 kbps, 127 B max frame, CSMA-CA, link-layer ACKs.
+  - **6LoWPAN (RFC 4944/6282) + uIPv6 + RPL:** Compresses IPv6/UDP headers for 802.15.4 frames and builds a DODAG rooted at `ID:1` so `ID:5` routes through `ID:4` transparently.
+  - **UDP (`simple_udp`, port 1234) + `servreg-hack` (ID 190):** Chosen over TCP (`IoT` slide 20) for minimal header/code/energy overhead; because UDP provides no built-in loss recovery, our application layer adds sequence tracking (`tx_seq`) and `CFG` deduplication (`last_cfg_seq`).
+- **Decoupled Application Protocol (`protocol.h/.c`) — Table 2:**
+  - Summarizes `MSG_PING`, `MSG_ALARM`, and `MSG_CFG` (direction, trigger, ASCII format, exact byte lengths for **Option A ASCII** vs. **Option B packed binary**).
+  - Highlights the clean abstraction (`protocol_encode` / `protocol_decode`) allowing a drop-in swap from Option A to Option B with zero changes to sender/receiver logic.
+- **Security Design:**
+  - **Implemented (application layer):** Room-ID allowlist (`{2, 3, 4, 5}`), **IPv6 address pinning** per room (rejects spoofed `room_id` packets from a different IPv6 source with `SECURITY WARNING`), and room-side sender verification (`uip_ipaddr_cmp` against sink address from `servreg-hack`) before applying `MSG_CFG`.
+  - **Link-layer option analyzed:** Contiki's `noncoresec_driver` (IEEE 802.15.4 AES-128 CCM\* via `project-conf.h`) for full confidentiality, integrity, and replay protection in a production deployment.
 
 ---
 
 ### Section 5: Sensors and Actuators (~0.40 pg)
-*Maps to `6_NodeArch.pdf` (and any upcoming Sensors/Actuators PDF).*
+*Maps to `Sensors & Actuators (Parts 1 & 2)` and `6_NodeArch.pdf`.*
 
-- **Sensor Classification & Emulation:**
-  - Passive omnidirectional sensors (temperature + binary people presence) decoupled behind `sensors_emulated.h/.c` so real hardware drivers (e.g., SHT11/TMP102/PIR) can be swapped in transparently.
-  - Three temperature generation modes: `TEMP_MANUAL`, `TEMP_CONSTANT`, and `TEMP_SINE` (implemented with a **fixed-point quarter-wave lookup table + linear interpolation**, avoiding floating-point and `libm` ROM/CPU overhead).
-  - Interactive room serial CLI (`temp`, `constant`, `sin`, `presence`, `status`, `help`) for repeatable testing in Cooja, with `"DEBUG: "` prefixes on repetitive logs for Cooja's *Hide DEBUG:* filter.
-- **Actuators (LEDs):**
-  - **Room nodes:** Green (1 s heartbeat), Red (high temperature `temp > threshold`), Yellow (people presence `== 1`).
-  - **Sink node:** Green (1 s heartbeat), Red (latched on detected packet loss / sequence gap, cleared via `clear`), Yellow (latched on unread `MSG_ALARM`, cleared via `alarms`).
-- **Table 2:** Compact Room vs. Sink LED & Serial CLI reference table.
+- **Sensors (Emulated vs. Real Hardware Mapping):**
+  - **Temperature:** Emulates a contact/digital temperature sensor system (e.g., NTC thermistor or I²C digital PN-junction IC like TMP100/LM75 that integrates transducer + ADC + serial interface).
+  - **People Presence:** Emulates a binary proximity/presence sensor (`0`/`1` output, e.g., PIR or photoelectric detector).
+  - **Decoupled Implementation (`sensors_emulated.h/.c`):** Supports `TEMP_MANUAL`, `TEMP_CONSTANT`, and `TEMP_SINE` (fixed-point quarter-wave LUT + linear interpolation — no floating-point or `libm` overhead), providing deterministic repeatability for testing and 1 s response resolution. Real drivers can replace `sensors_emulated.c` without touching `unicast-sender_our.c`.
+- **Actuators:**
+  - **Optical actuators (LEDs):** Convert electrical signals to visual output via Contiki's `dev/leds.h`:
+    - *Room:* Green (1 s heartbeat), Red (`temp > threshold`), Yellow (`presence == 1`).
+    - *Sink:* Green (1 s heartbeat), Red (latched packet loss, cleared by `clear`), Yellow (latched unread alarm, cleared by `alarms`).
 
 ---
 
-### Section 6: Energy Management & Experimental Validation (~0.60 pg)
+### Section 6: Energy Management and Validation (~0.65 pg)
 *Maps to `12_EnergMng.pdf` and `13_SensNetCom.pdf`.*
 
 - **Computation vs. Communication Trade-off:**
-  - Transmitting 1 bit costs hundreds to thousands of CPU instructions; therefore, our design favors **local computation** (1 s sampling, threshold evaluation, LED actuation, fixed-point sine) and **edge-triggered transmission** (sending `ALARM` only on state transitions rather than streaming raw readings every second).
-  - **Adaptive fidelity & payload efficiency:** Low-rate 60 s `PING`s keep traffic minimal during normal operation; swapping ASCII for binary `protocol.c` (Option B) further reduces radio TX/RX airtime ($E_{\text{tx}}$ scales with packet length $n/(R \cdot R_{\text{code}})$ plus transceiver startup energy).
-- **MAC & Radio Duty Cycling:**
-  - Main MAC energy drains: **idle listening**, **overhearing**, **collisions**, and **protocol overhead** (receiving consumes nearly as much power as transmitting).
-  - Contrast always-on `nullrdc` (high idle listening, used for simple debugging) with Contiki's preamble-sampling **`contikimac`** (B-MAC / Low-Power Listening principles, periodic CCA checks, mode-switching overhead $E_{\text{saved}} > E_{\text{overhead}}$), and explain why multi-hop relay `ID:4` naturally incurs higher radio activity than leaf `ID:5`.
-- **Experimental Validation (Cooja & PowerTracker):**
-  - Brief summary of verified test cases from [test_plan.md](file:///c:/Users/MiguelSilva/Documents/Escola-Trabalhos/00_MEEC/3_Sem/01_ATMov/Labs-ATMov/Contiki_Shared/ipv6_ours/test_plan.md) (multi-hop routing `5 -> 4 -> 1`, 5-alarm FIFO, late-joiner sync, packet-loss Red LED, IPv6 spoofing rejection).
-  - **Table 3 / Figure 2:** Cooja **PowerTracker** measurements (Radio ON %, TX %, RX %) for Sink (`ID:1`), Direct Leaf (`ID:2`), Relay (`ID:4`), and Multi-hop Leaf (`ID:5`), plus a brief honest note that Cooja motes accurately capture radio duty cycles while real CPU LPM/DVFS/race-to-dark energy profiling requires hardware-emulated targets (e.g., Z1/Sky/MSP430).
-- **Conclusion (4–5 lines) & References:**
-  - Concise wrap-up of achievements and future work (binary protocol swap, `noncoresec_driver` AES-128, Part 1 gateway integration).
-  - 3–4 compact IEEE references (e.g., Dunkels et al. Contiki/Protothreads, Karl & Willig WSN textbook, IEEE 802.15.4, RFC 6550 RPL).
+  - Transmitting 1 bit costs hundreds–thousands of MCU instructions; our room nodes perform local 1 s threshold checks, LED actuation, and fixed-point sine math locally, transmitting only on **alarm state edges** plus sparse 60 s `PING`s.
+- **Payload Comparison — Option A (ASCII) vs. Option B (Binary):**
+  - **Direct quantitative comparison:**
+    - `MSG_PING`: ~9–11 B (ASCII `PING:2:12`) vs. **4 B** (binary) → ~60% smaller payload.
+    - `MSG_ALARM`: ~17–21 B (ASCII `ALARM:2:13:28:1:1`) vs. **7 B** (binary) → ~63% smaller payload.
+    - `MSG_CFG`: ~10–13 B (ASCII `CFG:1:25:1`) vs. **5 B** (binary) → ~55% smaller payload.
+  - **Engineering takeaway (honest & sharp):** Because $E_{\text{tx}}$ scales with airtime $n/(R \cdot R_{\text{code}})$ plus fixed transceiver startup energy and ~25–35 B of 802.15.4/6LoWPAN/UDP headers, switching to binary Option B reduces total frame airtime by ~15–25% and cuts parsing CPU work. However, in low-traffic WSNs, **reducing transmission frequency** (edge-triggered alarms + 60 s `PING`) and **eliminating idle listening** yield far larger energy gains than payload compression alone.
+- **Radio Duty Cycling & MAC Energy:**
+  - Idle listening and overhearing dominate radio energy (RX $\approx$ TX power). Contrast `nullrdc` (always-on radio) with Contiki's preamble-sampling `contikimac` (B-MAC / LPL principles, balancing CCA wakeups against mode-switching overhead $E_{\text{saved}} > E_{\text{overhead}}$).
+- **Cooja Validation & PowerTracker Results — Table 3:**
+  - Concise summary of verified tests from [test_plan.md](file:///c:/Users/MiguelSilva/Documents/Escola-Trabalhos/00_MEEC/3_Sem/01_ATMov/Labs-ATMov/Contiki_Shared/ipv6_ours/test_plan.md) (multi-hop `5 -> 4 -> 1`, 5-alarm FIFO, late-joiner sync, packet-loss Red LED, IPv6 spoofing rejection).
+  - **Table 3:** Cooja **PowerTracker** Radio ON / TX / RX % for Sink (`ID:1`), Direct Leaf (`ID:2`), Relay (`ID:4`, higher RX/TX due to forwarding `ID:5`), and Multi-hop Leaf (`ID:5`), noting briefly that Cooja motes accurately measure radio duty cycle while hardware-emulated targets (Z1/Sky) are needed for CPU LPM/DVFS profiling.
+- **Conclusion (4–5 lines):** Direct wrap-up of what was built, verified, and possible next steps (binary protocol swap, `noncoresec_driver` AES-128, gateway integration). No citations or bibliography.
 
 ---
 
-## 4. Checklist Before Generating the LaTeX Report
+## 4. Checklist Before Writing the LaTeX Report
 
-- [ ] **Remaining lecture PDFs:** Integrate concepts from any additional professor PDFs (e.g., Routing/RPL, 6LoWPAN, Sensors/Actuators, Security/Time Sync) into Sections 4–6.
-- [ ] **Cooja test run:** Run [test_plan.md](file:///c:/Users/MiguelSilva/Documents/Escola-Trabalhos/00_MEEC/3_Sem/01_ATMov/Labs-ATMov/Contiki_Shared/ipv6_ours/test_plan.md) in the InstantContiki VM and record:
-  - [ ] Clean Cooja Network topology screenshot (showing `ID:1` sink, `ID:2–4` 1-hop, `ID:5` 2-hop via `ID:4`).
-  - [ ] Cooja **PowerTracker** Radio ON / TX / RX percentages (Test 11) for Sink, Leaf, Relay, and Multi-hop Leaf.
-- [ ] **Group metadata:** Confirm Group number, full student names, and IST IDs for the LaTeX title block.
-- [ ] **Final page check:** Compile with `pdflatex` and verify the PDF is **exactly 3 or 4 pages** (zero overflow onto page 5).
+- [ ] **Cooja test run:** Execute [test_plan.md](file:///c:/Users/MiguelSilva/Documents/Escola-Trabalhos/00_MEEC/3_Sem/01_ATMov/Labs-ATMov/Contiki_Shared/ipv6_ours/test_plan.md) in InstantContiki and collect:
+  - [ ] Cooja Network topology screenshot (`ID:1` sink, `ID:2–4` 1-hop, `ID:5` 2-hop via `ID:4`).
+  - [ ] Cooja **PowerTracker** Radio ON / TX / RX % (Test 11) for `ID:1`, `ID:2`, `ID:4`, and `ID:5`.
+- [ ] **Group metadata:** Confirm Group number, full student names, and IST IDs.
+- [ ] **Final page check:** Compile with `pdflatex` and confirm **exactly 3 or 4 pages** (zero spillover onto page 5).
