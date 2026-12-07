@@ -61,7 +61,7 @@ Every packet includes a monotonically increasing **sequence number (`seq`)** per
 
 ### 5-Notification Buffer & Per-Room Config
 * **Circular FIFO Buffer (`alarm_buf[5]`):** Stores the last 5 received `MSG_ALARM` notifications (`room_id`, `seq`, `timestamp`, `temp`, `high_temp`, `presence`), overwriting the oldest entry when full.
-* **Per-Room State & Late-Joiner Sync:** Each registered `room_entry` tracks its own `threshold` (default `25`) and `alarms_enabled` (default `1`). Running `thresh *` or `alarm *` also updates `default_threshold` / `default_alarms_enabled`; whenever a new room registers (`is_new == 1`), the sink initializes it with those defaults and immediately pushes `MSG_CFG`.
+* **Per-Room State & Late-Joiner Sync:** Each registered `room_entry` tracks its own `threshold` (default `25`) and `alarms_enabled` (default `1`). Running `thresh *` or `alarm *` also updates `default_threshold` / `default_alarms_enabled`; whenever a new room registers (`is_new == 1`), the sink initializes it with those defaults and **always** pushes `MSG_CFG` (making the sink the single source of truth). Manual `thresh`/`alarm` commands also always send `MSG_CFG` so re-running a command acts as a manual retry over unreliable UDP.
 
 ---
 
@@ -93,7 +93,15 @@ Each node separates independent responsibilities into dedicated stackless Contik
 
 * **Sink (`unicast-receiver_our.c`):** `allowed_room_ids[] = {2, 3, 4, 5}` + `is_room_allowed()` rejects `MSG_PING` and `MSG_ALARM` from unauthorized room IDs before registering or buffering. Once a room ID is registered, its IPv6 address is pinned: packets claiming that `room_id` from a different `sender_addr` are rejected with a `SECURITY WARNING` log.
 * **Rooms (`unicast-sender_our.c`):** `receiver()` verifies `uip_ipaddr_cmp(sender_addr, sink_addr)` against `servreg_hack_lookup(SERVICE_ID)` before applying `MSG_CFG`.
-* **Note for Report:** Without link-layer encryption or DTLS, IPv6/ID filtering provides basic access control against stray nodes rather than full cryptographic authentication.
+* **Note for Report (Link-Layer Encryption):** Kept Contiki's default `nullsec_driver` for simplicity and easy packet inspection in Cooja. Without link-layer encryption or DTLS, IPv6/ID filtering provides basic access control against stray nodes rather than full cryptographic authentication; real IEEE 802.15.4 AES-128 CCM\* encryption can be enabled with zero `.c` changes via Contiki's `noncoresec_driver` in a `project-conf.h`.
+
+---
+
+## 9. Platform & Network Stack Choices
+
+* **Mote Platform (`TARGET=cooja`):** Chose **Cooja motes** over hardware-emulated `z1` / `moteist5` motes for faster simulation and no MSP430 RAM/ROM limits. Trade-off for energy evaluation: Cooja's **PowerTracker** radio duty cycle (ON/TX/RX) is accurate, whereas CPU/LPM `energest` timings are not hardware-accurate on native Cooja motes.
+* **Base Example (`unicast` + RPL + `servreg-hack` vs. `broadcast`):** Chose `unicast-receiver` + `unicast-sender` over `broadcast-example` (1-hop link-local multicast) to support **multi-hop RPL routing** (`aaaa::/64`), distinct sink/room roles, and automatic sink discovery (`SERVICE_ID 190`).
+
 
 
 
