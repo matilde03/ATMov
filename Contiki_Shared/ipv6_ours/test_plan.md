@@ -16,7 +16,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 
 ## Test Cases
 
-### [ ] Test 1 — Boot & Activity LEDs (Green LED)
+### [ X ] Test 1 — Boot & Activity LEDs (Green LED)
 * **What to do:**
   1. Recompile both mote types and click **Start** in Simulation control.
   2. Observe the **Network** window (LEDs) and **TimeLine** for 5–10 seconds.
@@ -26,9 +26,10 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
   * `ID:1` prints `Sink console ready. Type 'help' for commands.`
   * `ID:2..5` print `Room console ready. Type 'help' for commands.`
 
+
 ---
 
-### [ ] Test 2 — Faster Initial `PING`, Room Registry, Multi-Hop RPL & `DEBUG:` Filter
+### [ X ] Test 2 — Faster Initial `PING`, Room Registry, Multi-Hop RPL & `DEBUG:` Filter
 * **What to do:**
   1. Wait ~15–20 seconds after boot for all rooms to discover `SERVICE_ID 190` and send their first `PING`.
   2. On `ID:1`'s Serial port, run `help`, `rooms`, and `status *`.
@@ -40,7 +41,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 
 ---
 
-### [ ] Test 3 — Room Local Sensors, LEDs & Serial Console
+### [ X ] Test 3 — Room Local Sensors, LEDs & Serial Console
 * **What to do (on `ID:2`'s Serial port):**
   1. Run `help` and `status`.
   2. Run `temp 30` (or `30`), wait 2 s, then run `constant 20`.
@@ -57,7 +58,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 
 ---
 
-### [ ] Test 4 — Alarm Reporting & Edge Triggering
+### [ X ] Test 4 — Alarm Reporting & Edge Triggering
 * **What to do:**
   1. On `ID:2`, run `temp 30` and wait 5 seconds without changing anything.
   2. While `ID:2` is still at 30 °C, run `presence 1`.
@@ -69,7 +70,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 
 ---
 
-### [ ] Test 5 — Last 5 Notifications Buffer (FIFO) & `alarms` Command
+### [ X ] Test 5 — Last 5 Notifications Buffer (FIFO) & `alarms` Command
 * **What to do:**
   1. Trigger **6 or more** distinct alarms (e.g., alternate `temp 30` / `temp 20` or `presence 1` / `presence 0` across `ID:2`, `ID:3`, `ID:4`).
   2. Verify `ID:1`'s **Yellow LED** is ON.
