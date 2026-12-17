@@ -384,14 +384,52 @@ static int parse_int(const char *str, long min, long max, long *value)
   return 1;
 }
 
+/* Extract the next whitespace-delimited token from *cursor into out. */
+static int next_token(const char **cursor, char *out, size_t out_size)
+{
+  size_t i = 0;
+
+  while(**cursor == ' ' || **cursor == '\t' || **cursor == '\r' || **cursor == '\n') {
+    (*cursor)++;
+  }
+  if(**cursor == '\0') {
+    return 0;
+  }
+  while(**cursor != '\0' && **cursor != ' ' && **cursor != '\t' &&
+        **cursor != '\r' && **cursor != '\n') {
+    if(i + 1 < out_size) {
+      out[i++] = **cursor;
+    }
+    (*cursor)++;
+  }
+  out[i] = '\0';
+  return 1;
+}
+
 /* Interpret serial commands and update the emulated sensors. */
 static void handle_room_command(const char *line)
 {
   char verb[24], arg1[24], arg2[24], arg3[24], extra[2];
+  const char *cursor = line;
   long a, b, c;
+  int n = 0;
 
   /* Read up to four arguments and one extra field to detect trailing input. */
-  int n = sscanf(line, "%23s %23s %23s %23s %1s", verb, arg1, arg2, arg3, extra);
+  if(next_token(&cursor, verb, sizeof(verb))) {
+    n++;
+    if(next_token(&cursor, arg1, sizeof(arg1))) {
+      n++;
+      if(next_token(&cursor, arg2, sizeof(arg2))) {
+        n++;
+        if(next_token(&cursor, arg3, sizeof(arg3))) {
+          n++;
+          if(next_token(&cursor, extra, sizeof(extra))) {
+            n++;
+          }
+        }
+      }
+    }
+  }
 
   if(n <= 0) {
     return;

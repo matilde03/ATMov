@@ -45,8 +45,10 @@
 #include "protocol.h"
 
 #include "net/rpl/rpl.h"
+#include "net/netstack.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define UDP_PORT 1234
@@ -352,8 +354,8 @@ static void create_rpl_dag(uip_ipaddr_t *ipaddr)
 /*---------------------------------------------------------------------------*/
 static int parse_room_target(const char *arg, uint8_t *all_rooms, uint16_t *room_id)
 {
-  unsigned int id;
-  char extra;
+  char *end;
+  unsigned long id;
 
   if(arg == NULL || all_rooms == NULL || room_id == NULL) {
     return -1;
@@ -365,7 +367,12 @@ static int parse_room_target(const char *arg, uint8_t *all_rooms, uint16_t *room
     return 0;
   }
 
-  if(sscanf(arg, "%u%c", &id, &extra) == 1) {
+  if(*arg == '\0' || *arg == '-') {
+    return -1;
+  }
+
+  id = strtoul(arg, &end, 10);
+  if(end != arg && *end == '\0') {
     *all_rooms = 0;
     *room_id = (uint16_t)id;
     return 0;
@@ -438,17 +445,24 @@ static void cmd_thresh(const char *target_arg, const char *val_arg)
 {
   uint8_t all_rooms;
   uint16_t room_id;
+  char *end;
+  long parsed;
   int val;
-  char extra;
   int i;
   int updated = 0;
 
   if(parse_room_target(target_arg, &all_rooms, &room_id) < 0 ||
-     sscanf(val_arg, "%d%c", &val, &extra) != 1 ||
-     val < -100 || val > 100) {
+     val_arg == NULL || *val_arg == '\0') {
     printf("Usage: thresh <room|*> <val> (-100..100)\n");
     return;
   }
+
+  parsed = strtol(val_arg, &end, 10);
+  if(end == val_arg || *end != '\0' || parsed < -100 || parsed > 100) {
+    printf("Usage: thresh <room|*> <val> (-100..100)\n");
+    return;
+  }
+  val = (int)parsed;
 
   if(all_rooms) {
     default_threshold = (int16_t)val;
@@ -581,14 +595,44 @@ static void cmd_clear(void)
   printf("Cleared packet loss counters and Red LED\n");
 }
 /*---------------------------------------------------------------------------*/
+static int next_token(const char **cursor, char *out, size_t out_size)
+{
+  size_t i = 0;
+
+  while(**cursor == ' ' || **cursor == '\t' || **cursor == '\r' || **cursor == '\n') {
+    (*cursor)++;
+  }
+  if(**cursor == '\0') {
+    return 0;
+  }
+  while(**cursor != '\0' && **cursor != ' ' && **cursor != '\t' &&
+        **cursor != '\r' && **cursor != '\n') {
+    if(i + 1 < out_size) {
+      out[i++] = **cursor;
+    }
+    (*cursor)++;
+  }
+  out[i] = '\0';
+  return 1;
+}
+/*---------------------------------------------------------------------------*/
 static void handle_serial_command(const char *line)
 {
   char verb[16];
   char arg1[16];
   char arg2[16];
-  int argc;
+  const char *cursor = line;
+  int argc = 0;
 
-  argc = sscanf(line, "%15s %15s %15s", verb, arg1, arg2);
+  if(next_token(&cursor, verb, sizeof(verb))) {
+    argc++;
+    if(next_token(&cursor, arg1, sizeof(arg1))) {
+      argc++;
+      if(next_token(&cursor, arg2, sizeof(arg2))) {
+        argc++;
+      }
+    }
+  }
   if(argc <= 0) {
     return;
   }
@@ -629,6 +673,9 @@ PROCESS_THREAD(sink_net_process, ev, data)
   uip_ipaddr_t *ipaddr;
 
   PROCESS_BEGIN();
+
+  /* Keep sink radio always ON (mains-powered gateway; saves TX energy on sleeping rooms). */
+  NETSTACK_RDC.off(1);
 
   servreg_hack_init();
 

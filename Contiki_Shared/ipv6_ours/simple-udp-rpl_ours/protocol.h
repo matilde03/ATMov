@@ -6,6 +6,14 @@
 
 #define PROTOCOL_MAX_BUF 64
 
+/* Protocol wire format toggle:
+ *   0 = Option A (human-readable ASCII text)
+ *   1 = Option B (compact binary, big-endian)
+ */
+#ifndef PROTOCOL_BINARY
+#define PROTOCOL_BINARY 0
+#endif
+
 enum msg_type {
   MSG_PING = 1,
   MSG_ALARM = 2,
