@@ -212,19 +212,27 @@ static void track_packet_loss(struct room_entry *room, uint32_t seq)
     return;
   }
 
-  if(seq > room->last_seq + 1) {
-    uint32_t lost = seq - (room->last_seq + 1);
-    room->lost_packets += lost;
-    total_lost_packets += lost;
-    leds_on(LEDS_RED);
-    printf("Packet loss detected from room %u: expected seq %lu, got %lu (lost %lu)\n",
-           (unsigned int)room->room_id,
-           (unsigned long)(room->last_seq + 1),
-           (unsigned long)seq,
-           (unsigned long)lost);
-  }
+  {
+    /* 32-bit difference for overflow safe. */
+    int32_t diff = (int32_t)(seq - room->last_seq);
+    uint32_t expected = room->last_seq + 1;
 
-  if(seq > room->last_seq) {
+    if(diff <= 0) {
+      return;
+    }
+
+    if(diff > 1) {
+      uint32_t lost = (uint32_t)(diff - 1);
+      room->lost_packets += lost;
+      total_lost_packets += lost;
+      leds_on(LEDS_RED);
+      printf("Packet loss detected from room %u: expected seq %lu, got %lu (lost %lu)\n",
+             (unsigned int)room->room_id,
+             (unsigned long)expected,
+             (unsigned long)seq,
+             (unsigned long)lost);
+    }
+
     room->last_seq = seq;
   }
 }

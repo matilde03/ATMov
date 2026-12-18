@@ -66,6 +66,7 @@ static struct simple_udp_connection unicast_connection;
 static int16_t temp_threshold = 25;
 static uint8_t alarms_enabled = 1;
 static uint32_t last_cfg_seq = 0;
+static uint8_t cfg_received = 0;
 
 /* Sequence number shared by PING and ALARM messages sent by this room. */
 static uint32_t tx_seq = 0;
@@ -115,11 +116,12 @@ static void receiver(struct simple_udp_connection *c,
       return;
     }
 
-    /* Configuration numbers must increase; zero resets sequencing semantics. */
-    if(msg.seq <= last_cfg_seq && last_cfg_seq != 0) {
+    /* Ignore duplicate or out of order CFG messages using overflow safe arithmetic. */
+    if(cfg_received && (int32_t)(msg.seq - last_cfg_seq) <= 0) {
       return;
     }
 
+    cfg_received = 1;
     last_cfg_seq = msg.seq;
     temp_threshold = msg.threshold;
     alarms_enabled = msg.alarms_enabled;
