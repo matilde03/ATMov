@@ -122,7 +122,7 @@
 - **Sensors (Emulated vs. Real Hardware Mapping):**
   - **Temperature:** Emulates a contact/digital temperature sensor system (e.g., NTC thermistor or I²C digital PN-junction IC like TMP100/LM75 that integrates transducer + ADC + serial interface).
   - **People Presence:** Emulates a binary proximity/presence sensor (`0`/`1` output, e.g., PIR or photoelectric detector).
-  - **Decoupled Implementation (`sensors_emulated.h/.c`):** Supports `TEMP_MANUAL`, `TEMP_CONSTANT`, and `TEMP_SINE` (fixed-point quarter-wave LUT + linear interpolation — no floating-point or `libm` overhead), providing deterministic repeatability for testing and 1 s response resolution. Real drivers can replace `sensors_emulated.c` without touching `unicast-sender_our.c`.
+  - **Decoupled Implementation (`sensors_emulated.h/.c`):** Supports `TEMP_MANUAL` and `TEMP_SINE` (fixed-point quarter-wave LUT + linear interpolation — no floating-point or `libm` overhead), providing deterministic repeatability for testing and 1 s response resolution. Real drivers can replace `sensors_emulated.c` without touching `unicast-sender_our.c`.
 - **Actuators:**
   - **Optical actuators (LEDs):** Convert electrical signals to visual output via Contiki's `dev/leds.h`:
     - *Room:* Green (1 s heartbeat), Red (`temp > threshold`), Yellow (`presence == 1`).

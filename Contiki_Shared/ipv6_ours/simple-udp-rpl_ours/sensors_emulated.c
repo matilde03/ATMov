@@ -1,6 +1,6 @@
 #include "sensors_emulated.h"
 
-static enum sensor_temp_mode mode = TEMP_CONSTANT;
+static enum sensor_temp_mode mode = TEMP_MANUAL;
 static int16_t fixed_temp = 20;
 static int16_t sine_mean = 25;
 static uint16_t sine_amplitude = 5;
@@ -12,12 +12,6 @@ void sensors_set_manual(int16_t value)
 {
   fixed_temp = value;
   mode = TEMP_MANUAL;
-}
-
-void sensors_set_constant(int16_t value)
-{
-  fixed_temp = value;
-  mode = TEMP_CONSTANT;
 }
 
 void sensors_set_sine(int16_t mean, uint16_t amplitude, uint16_t period,

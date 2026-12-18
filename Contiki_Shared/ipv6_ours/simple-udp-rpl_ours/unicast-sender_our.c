@@ -336,9 +336,8 @@ PROCESS_THREAD(room_led_process, ev, data)
 static const char *mode_name(void)
 {
   switch(sensors_get_mode()) {
-  case TEMP_MANUAL: return "manual";
   case TEMP_SINE: return "sine";
-  default: return "constant";
+  default: return "manual";
   }
 }
 
@@ -361,7 +360,6 @@ static void print_help(void)
 {
   printf("Room commands:\n");
   printf("  <value> or temp <value>    Manual temperature (-100..100 C)\n");
-  printf("  constant <value>          Constant temperature (-100..100 C)\n");
   printf("  sin <mean> <amp> <period>  Mean (-100..100 C), amp (0..100 C), period (4..3600 s)\n");
   printf("  presence <0|1>            Simulate people presence\n");
   printf("  status                    Show sensor/config state\n");
@@ -440,9 +438,6 @@ static void handle_room_command(const char *line)
 
   } else if(n == 2 && strcmp(verb, "temp") == 0 && parse_int(arg1, -100, 100, &a)) {
     sensors_set_manual((int16_t)a);
-
-  } else if(n == 2 && strcmp(verb, "constant") == 0 && parse_int(arg1, -100, 100, &a)) {
-    sensors_set_constant((int16_t)a);
 
   } else if(n == 4 && strcmp(verb, "sin") == 0 &&
             parse_int(arg1, -100, 100, &a) && parse_int(arg2, 0, 100, &b) &&

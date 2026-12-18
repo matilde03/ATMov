@@ -44,14 +44,14 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 ### [ X ] Test 3 — Room Local Sensors, LEDs & Serial Console
 * **What to do (on `ID:2`'s Serial port):**
   1. Run `help` and `status`.
-  2. Run `temp 30` (or `30`), wait 2 s, then run `constant 20`.
+  2. Run `temp 30` (or `30`), wait 2 s, then run `temp 20`.
   3. Run `presence 1`, wait 2 s, then run `presence 0`.
   4. Run `sin 25 8 20` and watch for ~20 s; toggle **Hide DEBUG:** on `ID:2`.
   5. Test invalid commands: `temp 999`, `presence 2`, `unknown`.
-  6. Reset `ID:2` back to `constant 20` and `presence 0`.
+  6. Reset `ID:2` back to `temp 20` and `presence 0`.
 * **Expected result:**
-  * Initial `status` shows `temp=20 C, mode=constant, threshold=25 C, presence=0, alarms=ON`.
-  * `temp 30` turns `ID:2`'s **Red LED ON**; `constant 20` turns it **OFF**.
+  * Initial `status` shows `temp=20 C, mode=manual, threshold=25 C, presence=0, alarms=ON`.
+  * `temp 30` turns `ID:2`'s **Red LED ON**; `temp 20` turns it **OFF**.
   * `presence 1` turns `ID:2`'s **Yellow LED ON**; `presence 0` turns it **OFF**.
   * `sin 25 8 20` oscillates temperature between ~17 °C and ~33 °C, automatically toggling the **Red LED** above/below 25 °C; periodic sine prints start with `DEBUG:` and disappear when **Hide DEBUG:** is checked.
   * Invalid commands print `Invalid command. Type 'help'.` without crashing or changing state.
@@ -62,7 +62,7 @@ Use this checklist in Cooja (`simple-udp-rpl_ours/project_2_sim1.csc`) to verify
 * **What to do:**
   1. On `ID:2`, run `temp 30` and wait 5 seconds without changing anything.
   2. While `ID:2` is still at 30 °C, run `presence 1`.
-  3. Run `constant 20` and `presence 0`.
+  3. Run `temp 20` and `presence 0`.
 * **Expected result:**
   * On `temp 30`: `ID:2` prints `Sending ALARM (seq ...)`, `ID:1` prints `ALARM from room 2 (seq ...): temp=30 C, high_temp=1, presence=0`, and `ID:1`'s **Yellow LED turns ON**.
   * During the 5-second wait: **no repeated alarms** are sent (edge-triggered on `0 -> 1` only).

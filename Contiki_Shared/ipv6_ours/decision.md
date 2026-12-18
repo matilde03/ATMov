@@ -29,7 +29,7 @@ Every packet includes a monotonically increasing **sequence number (`seq`)** per
 
 * `unicast-receiver_our.c` — Sink node (`sink-node`): RPL DAG root, room registry, 5-notification buffer, per-room packet-loss tracking, allowlist filtering, late-joiner config sync, and serial console.
 * `unicast-sender_our.c` — Room nodes (`room-node-1..N`): LEDs (green activity, red temp, yellow presence), room serial console, edge-triggered `ALARM` queue, `PING` sender, and `CFG` listener with sink-address verification.
-* `sensors_emulated.h` / `sensors_emulated.c` — Standalone sensor emulator (manual, constant, and fixed-point sine-wave temperature without `libm`, plus people presence).
+* `sensors_emulated.h` / `sensors_emulated.c` — Standalone sensor emulator (manual and fixed-point sine-wave temperature without `libm`, plus people presence).
 * `protocol.h` / `protocol.c` — Shared message struct and encode/decode layer (currently ASCII, swappable to binary).
 * `Makefile` — Build configuration pointing to `/home/user/Desktop/contiki` with `PROJECT_SOURCEFILES += protocol.c sensors_emulated.c`.
 * `project_2_sim1.csc` — Cooja simulation setup.
@@ -83,8 +83,8 @@ Each node separates independent responsibilities into dedicated stackless Contik
 
 ## 7. Emulated Sensors, Room Console & Log Filtering
 
-* **Sensor Emulation (`sensors_emulated.h/.c`):** Decoupled from `protocol.h` and networking. Supports `TEMP_MANUAL`, `TEMP_CONSTANT`, and `TEMP_SINE` (using a fixed-point quarter-wave lookup table with linear interpolation—no `libm` dependency) plus binary people presence (`0`/`1`).
-* **Room Serial Commands:** `<value>` / `temp <value>`, `constant <value>`, `sin <mean> <amp> <period>`, `presence <0|1>`, `status`, and `help` (with `strtol` range validation).
+* **Sensor Emulation (`sensors_emulated.h/.c`):** Decoupled from `protocol.h` and networking. Supports `TEMP_MANUAL` and `TEMP_SINE` (using a fixed-point quarter-wave lookup table with linear interpolation—no `libm` dependency) plus binary people presence (`0`/`1`).
+* **Room Serial Commands:** `<value>` / `temp <value>`, `sin <mean> <amp> <period>`, `presence <0|1>`, `status`, and `help` (with `strtol` range validation).
 * **Log Filtering (`DEBUG: `):** Repetitive logs (`PING` TX/RX, `Service 190 not found`, and periodic `sin` status) are prefixed with `"DEBUG: "` so Cooja's **Hide DEBUG:** toggle hides routine chatter while keeping `ALARM`, `CFG`, packet-loss, and command outputs visible.
 
 ---
